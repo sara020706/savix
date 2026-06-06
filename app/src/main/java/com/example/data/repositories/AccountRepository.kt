@@ -1,11 +1,16 @@
 package com.example.data.repositories
 
+import android.content.Context
 import com.example.core.constants.StorageConstants
+import com.example.core.errors.VaultException
+import com.example.core.errors.VaultExceptionType
 import com.example.core.utils.MoshiHelper
 import com.example.data.crypto.SessionManager
 import com.example.data.storage.FileService
 import com.example.domain.models.Account
+import com.example.domain.models.Transaction
 import java.util.UUID
+import javax.crypto.SecretKey
 
 /**
  * Repository orchestrating user financial account data (bank balances, credit limits, cash)
@@ -13,56 +18,20 @@ import java.util.UUID
  */
 object AccountRepository {
 
-    // Seed variables matching exactly the user prompt's dashboard defaults
-    private val defaultAccounts = listOf(
-        Account(
-            id = "cash_account_id",
-            name = "Cash hand",
-            type = "cash",
-            balance = 5000.00,
-            createdAt = "2026-01-01T00:00:00Z"
-        ),
-        Account(
-            id = "bank_account_id",
-            name = "HDFC Savings",
-            type = "bank",
-            balance = 45000.00,
-            createdAt = "2026-01-01T00:00:00Z"
-        ),
-        Account(
-            id = "upi_account_id",
-            name = "UPI / GPay",
-            type = "upi",
-            balance = 1200.00,
-            createdAt = "2026-01-01T00:00:00Z"
-        ),
-        Account(
-            id = "credit_account_id",
-            name = "ICICI Credit Card",
-            type = "credit",
-            balance = -8000.00,
-            creditLimit = 100000.00,
-            billGenerationDate = 15,
-            dueDate = 25,
-            createdAt = "2026-01-01T00:00:00Z"
-        )
-    )
-
     /**
-     * Reads account nodes from disk. If absent, seeds Indian-profile mockup accounts.
+     * Reads account nodes from disk.
      */
     fun loadAccounts(): List<Account> {
         val key = SessionManager.getActiveKey()
         if (!FileService.fileExists(StorageConstants.FILE_ACCOUNTS)) {
-            saveAccounts(defaultAccounts)
-            return defaultAccounts
+            return emptyList()
         }
         return try {
             val decryptedBytes = FileService.readEncrypted(StorageConstants.FILE_ACCOUNTS, key)
             val json = String(decryptedBytes, Charsets.UTF_8)
-            MoshiHelper.fromJsonList<Account>(json) ?: defaultAccounts
+            MoshiHelper.fromJsonList<Account>(json) ?: emptyList()
         } catch (e: Exception) {
-            defaultAccounts
+            emptyList()
         }
     }
 
@@ -80,7 +49,72 @@ object AccountRepository {
     }
 
     /**
+     * Deletes an account.
+     *
+     * Safety checks before deletion:
+     * - Cannot delete if the account has any transactions in any monthly chunk
+     * - Cannot delete if any bill is linked to this account
+     * If either check fails, throw VaultException(OPERATION_NOT_ALLOWED,
+     * "Cannot delete account with existing transactions")
+     *
+     * If account has zero transactions and zero linked bills:
+     * - Remove from accounts list
+     * - Write accounts.enc atomically
+     * - Recalculate summary net worth
+     */
+    suspend fun deleteAccount(
+        context: Context,
+        accountId: String,
+        key: SecretKey
+    ) {
+        if (hasTransactionsOrBills(context, accountId, key)) {
+            throw VaultException(
+                VaultExceptionType.OPERATION_NOT_ALLOWED,
+                "Cannot delete account with existing transactions or bills"
+            )
+        }
+
+        val accounts = loadAccounts()
+        val updated = accounts.filter { it.id != accountId }
+        saveAccounts(updated)
+
+        // Recalculate summary net worth
+        SummaryRepository.generateAndSaveNewSummary()
+    }
+
+    /**
+     * Check if the account has any transactions in any monthly chunk or any linked bills.
+     */
+    fun hasTransactionsOrBills(context: Context, accountId: String, key: SecretKey): Boolean {
+        // 1. Check if any bill is linked to this account
+        val bills = BillRepository.loadBills()
+        if (bills.any { it.accountId == accountId }) {
+            return true
+        }
+
+        // 2. Check if any transaction references this account in any monthly chunk
+        try {
+            val vaultDir = FileService.getVaultDirectory()
+            val files = vaultDir.listFiles() ?: return false
+            for (file in files) {
+                if (file.name.startsWith("transactions_") && file.name.endsWith(".enc")) {
+                    val decryptedBytes = FileService.readEncrypted(file.name, key)
+                    val json = String(decryptedBytes, Charsets.UTF_8)
+                    val txs = MoshiHelper.fromJsonList<Transaction>(json) ?: emptyList()
+                    if (txs.any { it.accountId == accountId }) {
+                        return true
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+
+        return false
+    }
+
+    /**
      * Helper to obtain the default accounts structure.
      */
-    fun getDefaultAccounts(): List<Account> = defaultAccounts
+    fun getDefaultAccounts(): List<Account> = emptyList()
 }

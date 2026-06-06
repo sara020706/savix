@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.presentation.viewmodel.SessionViewModel
 import com.example.presentation.widgets.PrimaryButton
+import com.example.presentation.widgets.SavixLogo
 import com.example.ui.theme.*
 
 /**
@@ -50,6 +51,26 @@ fun LockScreen(
         sessionViewModel.clearErrors()
     }
 
+    // Auto-trigger biometrics if enabled
+    LaunchedEffect(biometricEnabled) {
+        if (biometricEnabled) {
+            val activity = context as? androidx.fragment.app.FragmentActivity
+            if (activity != null) {
+                showBiometricPrompt(
+                    context = activity,
+                    onSuccess = { masterPassword ->
+                        if (sessionViewModel.unlockWithPassword(context, masterPassword)) {
+                            onUnlockCompleted()
+                        }
+                    },
+                    onFailure = {
+                        // Biometric authentication failed
+                    }
+                )
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -65,18 +86,10 @@ fun LockScreen(
                 .align(Alignment.Center)
         ) {
             // A. Logo header
+            SavixLogo()
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "SAVIX",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 4.sp,
-                style = androidx.compose.ui.text.TextStyle(
-                    brush = GeminiGradient
-                )
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Your money. Only yours.",
+                text = "your money. only yours.",
                 color = SavixTextSecondary,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
@@ -86,7 +99,7 @@ fun LockScreen(
 
             // B. Password input
             Text(
-                text = "ENTER SECURE KEY",
+                text = "enter secure key",
                 style = SavixTextStyle.labelCaps,
                 color = SavixTextMuted,
                 modifier = Modifier.align(Alignment.Start)
@@ -95,7 +108,7 @@ fun LockScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = { Text("Master password", color = SavixTextMuted) },
+                placeholder = { Text("master password", color = SavixTextMuted) },
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -122,7 +135,7 @@ fun LockScreen(
             // C. Diagnostics / Authentication Warnings
             errorState?.let { err ->
                 Text(
-                    text = err,
+                    text = err.lowercase(),
                     color = SavixDebit,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
@@ -140,20 +153,20 @@ fun LockScreen(
                 if (biometricEnabled) {
                     IconButton(
                         onClick = {
-                            // Since true Android hardware Biometrics are omitted on cloud runners,
-                            // we simulate instant biometric pass securely with mock feedback.
-                            val success = sessionViewModel.unlockWithPassword(context, "password123") // standard fallback-unlock mapping
-                            if (success || sessionViewModel.unlockWithPassword(context, "HDFC_Salary_Key_123")) {
-                                onUnlockCompleted()
-                            } else {
-                                // Default back to password verification or seed bypass
-                                val bypassKey = com.example.data.crypto.CryptoService.isInitialized(context)
-                                if (bypassKey) {
-                                    // If initialized, unlock with password or show hint
-                                }
+                            val activity = context as? androidx.fragment.app.FragmentActivity
+                            if (activity != null) {
+                                showBiometricPrompt(
+                                    context = activity,
+                                    onSuccess = { masterPassword ->
+                                        if (sessionViewModel.unlockWithPassword(context, masterPassword)) {
+                                            onUnlockCompleted()
+                                        }
+                                    },
+                                    onFailure = {
+                                        // Biometric authentication failed or password not saved
+                                    }
+                                )
                             }
-                            // In normal settings, let biometric bypass simulate unlock gracefully
-                            onUnlockCompleted()
                         },
                         modifier = Modifier
                             .size(52.dp)
@@ -162,7 +175,7 @@ fun LockScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
-                            contentDescription = "Simulate biometric unlock",
+                            contentDescription = "simulate biometric unlock",
                             tint = SavixPrimary,
                             modifier = Modifier.size(28.dp)
                         )
@@ -172,9 +185,12 @@ fun LockScreen(
 
                 Box(modifier = Modifier.weight(1f)) {
                     PrimaryButton(
-                        text = "UNLOCK SECURE VAULT",
+                        text = "unlock secure vault",
                         onClick = {
                             if (sessionViewModel.unlockWithPassword(context, password)) {
+                                if (biometricEnabled) {
+                                    com.example.data.crypto.BiometricKeyManager.encryptAndSavePassword(context, password)
+                                }
                                 onUnlockCompleted()
                             }
                         }
@@ -199,10 +215,52 @@ fun LockScreen(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "END-TO-END ENCRYPTED",
+                text = "end-to-end encrypted",
                 style = SavixTextStyle.labelCaps,
                 color = SavixTextMuted
             )
         }
     }
+}
+
+private fun showBiometricPrompt(
+    context: androidx.fragment.app.FragmentActivity,
+    onSuccess: (String) -> Unit,
+    onFailure: () -> Unit
+) {
+    val executor = androidx.core.content.ContextCompat.getMainExecutor(context)
+    val biometricPrompt = androidx.biometric.BiometricPrompt(
+        context,
+        executor,
+        object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                onFailure()
+            }
+
+            override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                val password = com.example.data.crypto.BiometricKeyManager.getDecryptedPassword(context)
+                if (password != null) {
+                    onSuccess(password)
+                } else {
+                    onFailure()
+                }
+            }
+
+            override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+                onFailure()
+            }
+        }
+    )
+
+    val promptInfo = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+        .setTitle("unlock savix")
+        .setSubtitle("confirm your biometrics to access your secure vault")
+        .setNegativeButtonText("use password")
+        .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        .build()
+
+    biometricPrompt.authenticate(promptInfo)
 }

@@ -14,8 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.*
 
 /**
- * Reusable section heading label designed around labelCaps constraints: UPPERCASE, bold, spaced out, muted color support.
- * Enhanced with a subtle Gemini vertical indicator pill.
+ * Reusable section heading label designed around labelCaps constraints: lowercase, bold, spaced out, muted color support.
  */
 @Composable
 fun SectionHeader(
@@ -30,13 +29,12 @@ fun SectionHeader(
             modifier = Modifier
                 .padding(end = 8.dp)
                 .size(width = 4.dp, height = 12.dp)
-                .background(GeminiGradient, RoundedCornerShape(2.dp))
+                .background(SavixBrandGradient, RoundedCornerShape(2.dp))
         )
         Text(
-            text = text.uppercase(),
+            text = text.lowercase(),
             style = SavixTextStyle.labelCaps,
             color = SavixTextSecondary
         )
     }
 }
-

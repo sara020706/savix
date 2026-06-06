@@ -53,13 +53,18 @@ fun SettingsScreen(
 
     var showPurgeConfirmationDialog by remember { mutableStateOf(false) }
 
+    // Biometric confirmation password dialog state
+    var showBiometricPasswordDialog by remember { mutableStateOf(false) }
+    var biometricConfirmPassword by remember { mutableStateOf("") }
+    var biometricConfirmError by remember { mutableStateOf("") }
+
     // Clear diagnostics on entry
     LaunchedEffect(Unit) {
         settingsViewModel.clearState()
     }
 
     Scaffold(
-        topBar = { SavixAppBar(title = "System Configurations") },
+        topBar = { SavixAppBar(title = "system configurations") },
         containerColor = SavixBackground,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
@@ -79,19 +84,19 @@ fun SettingsScreen(
                     .border(2.dp, SavixGreenBorder, RoundedCornerShape(8.dp))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("PRIVACY FIRST PARADIGM", style = SavixTextStyle.labelCaps, color = SavixPrimary)
+                    Text("privacy first paradigm", style = SavixTextStyle.labelCaps, color = SavixPrimary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Savix is fully offline, secure-at-rest, and self-contained. There are no networks or cloud dependencies. Everything is AES-256 encrypted on this device.",
+                        text = "savix is fully offline, secure-at-rest, and self-contained. there are no networks or cloud dependencies. everything is aes-256 encrypted on this device.",
                         color = SavixTextSecondary,
                         fontSize = 13.sp
                     )
                 }
             }
 
-            SectionHeader(text = "SECURITY LOCK TRIPS")
+            SectionHeader(text = "security lock trips")
 
-            // 2. Biometric simulated switch
+            // 2. Biometric Switch
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -105,13 +110,21 @@ fun SettingsScreen(
                     Icon(imageVector = Icons.Default.Fingerprint, contentDescription = null, tint = SavixPrimary, modifier = Modifier.size(24.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text("Biometric Unlock", color = SavixTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Enable instant local biometrics", color = SavixTextSecondary, fontSize = 12.sp)
+                        Text("biometric unlock", color = SavixTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("enable instant local biometrics", color = SavixTextSecondary, fontSize = 12.sp)
                     }
                 }
                 Switch(
                     checked = biometricEnabled,
-                    onCheckedChange = { sessionViewModel.toggleBiometric(context, it) },
+                    onCheckedChange = { checked ->
+                        if (checked) {
+                            biometricConfirmPassword = ""
+                            biometricConfirmError = ""
+                            showBiometricPasswordDialog = true
+                        } else {
+                            sessionViewModel.toggleBiometric(context, false)
+                        }
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = SavixTextOnPrimary,
                         checkedTrackColor = SavixPrimary,
@@ -134,14 +147,14 @@ fun SettingsScreen(
                     .padding(16.dp)
             ) {
                 Column {
-                    Text("Auto Lock Idle Threshold", color = SavixTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Acquire lock when backgrounded", color = SavixTextSecondary, fontSize = 12.sp)
+                    Text("auto lock idle threshold", color = SavixTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("acquire lock when backgrounded", color = SavixTextSecondary, fontSize = 12.sp)
                 }
                 
                 var lockDropdownExpanded by remember { mutableStateOf(false) }
                 Box {
                     TextButton(onClick = { lockDropdownExpanded = true }) {
-                        Text("$autoLockTimeoutMinutes Minutes", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                        Text("$autoLockTimeoutMinutes minutes", color = SavixPrimary, fontWeight = FontWeight.Bold)
                     }
                     DropdownMenu(
                         expanded = lockDropdownExpanded,
@@ -150,7 +163,7 @@ fun SettingsScreen(
                     ) {
                         listOf(1, 2, 5, 10).forEach { mins ->
                             DropdownMenuItem(
-                                text = { Text("$mins Mins", color = SavixTextPrimary) },
+                                text = { Text("$mins mins", color = SavixTextPrimary) },
                                 onClick = {
                                     sessionViewModel.updateAutoLockTimeout(context, mins)
                                     lockDropdownExpanded = false
@@ -161,7 +174,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionHeader(text = "OFFLINE VAULT KEY RE-ENCRYPTION")
+            SectionHeader(text = "offline vault key re-encryption")
 
             // 4. Custom Re-keying Form Formations
             Card(
@@ -175,7 +188,7 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.Key, contentDescription = null, tint = SavixTextSecondary)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("Re-key Security Master", color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("re-key security master", color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -183,7 +196,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = oldPass,
                         onValueChange = { oldPass = it },
-                        placeholder = { Text("Enter Old Password", color = SavixTextMuted) },
+                        placeholder = { Text("enter old password", color = SavixTextMuted) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -204,7 +217,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = newPass,
                         onValueChange = { newPass = it },
-                        placeholder = { Text("Choose New Password (min 8)", color = SavixTextMuted) },
+                        placeholder = { Text("choose new password (min 8)", color = SavixTextMuted) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -225,7 +238,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = confirmNewPass,
                         onValueChange = { confirmNewPass = it },
-                        placeholder = { Text("Confirm New Password", color = SavixTextMuted) },
+                        placeholder = { Text("confirm new password", color = SavixTextMuted) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -245,7 +258,7 @@ fun SettingsScreen(
                     when (val st = settingsState) {
                         is SettingsState.Error -> {
                             Text(
-                                text = st.message,
+                                text = st.message.lowercase(),
                                 color = SavixDebit,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 10.dp)
@@ -253,7 +266,7 @@ fun SettingsScreen(
                         }
                         is SettingsState.Success -> {
                             Text(
-                                text = st.message,
+                                text = st.message.lowercase(),
                                 color = SavixPrimary,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 10.dp)
@@ -273,14 +286,12 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     PrimaryButton(
-                        text = "RE-ENCRYPT ALL LOCAL FILES",
+                        text = "re-encrypt all local files",
                         onClick = {
                             if (newPass != confirmNewPass) {
-                                // Double match validation failure bypassed triggers
                                 return@PrimaryButton
                             }
                             settingsViewModel.changeMasterPassword(context, oldPass, newPass)
-                            // Clear forms inputs on successful commits
                             oldPass = ""
                             newPass = ""
                             confirmNewPass = ""
@@ -289,7 +300,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionHeader(text = "DANGER CONSTRAINTS")
+            SectionHeader(text = "danger constraints")
 
             // 5. PURGE MASTER BUTTON (Secured with interactive Alerts double confirmations)
             Card(
@@ -303,11 +314,11 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.DeleteForever, contentDescription = null, tint = SavixDebit)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("Purge Offline Vault", color = SavixDebit, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("purge offline vault", color = SavixDebit, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Permanently wipe all credentials, salts, transactions, and holdings from this telephone completely. This action CANNOT be reversed.",
+                        text = "permanently wipe all credentials, salts, transactions, and holdings from this telephone completely. this action cannot be reversed.",
                         color = SavixTextSecondary,
                         fontSize = 12.sp
                     )
@@ -323,7 +334,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        Text("WIPE ENCRYPTED SYSTEM", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("wipe encrypted system", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -336,13 +347,13 @@ fun SettingsScreen(
             AlertDialog(
                 containerColor = SavixSurfaceElevated,
                 onDismissRequest = { showPurgeConfirmationDialog = false },
-                title = { Text("Are you absolutely sure?", color = SavixTextBright, fontWeight = FontWeight.Bold) },
+                title = { Text("are you absolutely sure?", color = SavixTextBright, fontWeight = FontWeight.Bold) },
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = SavixDebit, modifier = Modifier.size(32.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "This purges and wipes every local byte on disk. There is no cloud, meaning backups are nonexistent. You will lose your data forever.",
+                            text = "this purges and wipes every local byte on disk. there is no cloud, meaning backups are nonexistent. you will lose your data forever.",
                             color = SavixTextSecondary,
                             fontSize = 14.sp
                         )
@@ -355,12 +366,80 @@ fun SettingsScreen(
                             showPurgeConfirmationDialog = false
                         }
                     ) {
-                        Text("YES, CLEAR ALL", color = SavixDebit, fontWeight = FontWeight.Bold)
+                        Text("yes, clear all", color = SavixDebit, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showPurgeConfirmationDialog = false }) {
-                        Text("CANCEL", color = SavixTextSecondary)
+                        Text("cancel", color = SavixTextSecondary)
+                    }
+                }
+            )
+        }
+
+        // G. Biometric password confirmation Dialog
+        if (showBiometricPasswordDialog) {
+            AlertDialog(
+                containerColor = SavixSurfaceElevated,
+                onDismissRequest = { showBiometricPasswordDialog = false },
+                title = { Text("confirm master password", color = SavixTextBright, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text(
+                            text = "please verify your master password to enable and encrypt your secure biometric key.",
+                            color = SavixTextSecondary,
+                            fontSize = 14.sp
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = biometricConfirmPassword,
+                            onValueChange = { biometricConfirmPassword = it },
+                            placeholder = { Text("master password", color = SavixTextMuted) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = SavixTextPrimary,
+                                unfocusedTextColor = SavixTextPrimary,
+                                focusedContainerColor = SavixSurface,
+                                unfocusedContainerColor = SavixSurface,
+                                focusedBorderColor = SavixPrimary,
+                                unfocusedBorderColor = SavixCardBorder
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (biometricConfirmError.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = biometricConfirmError,
+                                color = SavixDebit,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val derivedKey = com.example.data.crypto.CryptoService.verifyAndUnlock(context, biometricConfirmPassword)
+                            if (derivedKey != null) {
+                                com.example.data.crypto.BiometricKeyManager.encryptAndSavePassword(context, biometricConfirmPassword)
+                                sessionViewModel.toggleBiometric(context, true)
+                                showBiometricPasswordDialog = false
+                            } else {
+                                biometricConfirmError = "incorrect master password."
+                            }
+                        }
+                    ) {
+                        Text("confirm", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showBiometricPasswordDialog = false }
+                    ) {
+                        Text("cancel", color = SavixTextSecondary)
                     }
                 }
             )

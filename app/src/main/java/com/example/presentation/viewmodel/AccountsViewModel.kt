@@ -1,5 +1,6 @@
 package com.example.presentation.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.repositories.AccountRepository
@@ -105,6 +106,37 @@ class AccountsViewModel : ViewModel() {
             } catch (e: Exception) {
                 _uiState.value = AccountsState.Error("Failed to mutate account: ${e.message}")
             }
+        }
+    }
+
+    fun deleteAccount(context: Context, accountId: String) {
+        viewModelScope.launch {
+            try {
+                val key = com.example.data.crypto.SessionManager.getActiveKey()
+                AccountRepository.deleteAccount(context, accountId, key)
+                loadAccounts()
+            } catch (e: com.example.core.errors.VaultException) {
+                when (e.type) {
+                    com.example.core.errors.VaultExceptionType.OPERATION_NOT_ALLOWED ->
+                        _uiState.value = AccountsState.Error(
+                            "Cannot delete — account has existing transactions or bills. " +
+                            "Delete all transactions from this account first."
+                        )
+                    else ->
+                        _uiState.value = AccountsState.Error(
+                            e.message ?: "Delete failed"
+                        )
+                }
+            }
+        }
+    }
+
+    fun checkAccountSafeToDelete(context: Context, accountId: String): Boolean {
+        return try {
+            val key = com.example.data.crypto.SessionManager.getActiveKey()
+            !AccountRepository.hasTransactionsOrBills(context, accountId, key)
+        } catch (e: Exception) {
+            false
         }
     }
 }

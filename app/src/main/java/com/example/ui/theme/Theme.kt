@@ -1,13 +1,13 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 /**
- * Custom dark color scheme override designed for Savix premium dark appearance.
+ * Custom light color scheme override designed for Savix premium light geometric appearance.
  */
-private val SavixColorScheme = darkColorScheme(
+private val SavixColorScheme = lightColorScheme(
     primary = SavixPrimary,
     onPrimary = SavixTextOnPrimary,
     primaryContainer = SavixPrimaryDark,
@@ -26,7 +26,7 @@ private val SavixColorScheme = darkColorScheme(
 
 @Composable
 fun MyApplicationTheme(
-    darkTheme: Boolean = true, // Force dark theme only as requested
+    darkTheme: Boolean = false, // Force light theme as requested
     dynamicColor: Boolean = false, // Force custom theme instead of dynamic OS tokens
     content: @Composable () -> Unit,
 ) {

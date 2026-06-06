@@ -1,7 +1,11 @@
 package com.example.presentation.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.errors.VaultException
+import com.example.core.utils.NotificationService
+import com.example.data.crypto.SessionManager
 import com.example.data.repositories.AccountRepository
 import com.example.data.repositories.BillRepository
 import com.example.data.repositories.CategoryRepository
@@ -176,6 +180,19 @@ class BillsViewModel : ViewModel() {
                 loadBills()
             } catch (e: Exception) {
                 _uiState.value = BillsState.Error("Failed to add bill node: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteBill(context: Context, billId: String) {
+        viewModelScope.launch {
+            try {
+                val key = SessionManager.getActiveKey()
+                NotificationService.cancelForBill(billId)
+                BillRepository.deleteBill(context, billId, key)
+                loadBills()
+            } catch (e: VaultException) {
+                _uiState.value = BillsState.Error(e.message ?: "Delete failed")
             }
         }
     }

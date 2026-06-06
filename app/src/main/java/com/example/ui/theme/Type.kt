@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Material typography tokens matching Savix's design rules.
+ * Material typography tokens matching Savix's geometric layout rules.
  */
 val Typography = Typography(
     displayLarge = TextStyle(
@@ -17,7 +17,7 @@ val Typography = Typography(
         lineHeight = 48.sp,
         letterSpacing = (-0.5).sp
     ),
-    headlineMedium = TextStyle( // headlineMobile
+    headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
@@ -42,7 +42,7 @@ val Typography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
-    labelSmall = TextStyle( // navLabel
+    labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
@@ -54,28 +54,28 @@ val Typography = Typography(
 object SavixTextStyle {
     val labelCaps = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 1.2.sp // simulate 0.05em
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 1.sp
     )
 
     val amountCard = TextStyle(
-        fontFamily = FontFamily.Monospace, // tabular ledger styling
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 28.sp
     )
 
     val amountDebit = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 18.sp
     )
 
     val amountCredit = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 18.sp

@@ -39,7 +39,7 @@ fun GhostButton(
             .height(48.dp)
     ) {
         Text(
-            text = text.uppercase(),
+            text = text.lowercase(),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.5.sp

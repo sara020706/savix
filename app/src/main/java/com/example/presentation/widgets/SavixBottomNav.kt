@@ -25,7 +25,6 @@ import com.example.ui.theme.*
 /**
  * Custom bottom navigation layout for Savix.
  * Displays 5 tabs: Home, Transactions, Bills, Accounts, Settings.
- * Leverages the brand surface accent and adheres to strict edge-to-edge system navigation bar padding rules.
  */
 @Composable
 fun SavixBottomNav(
@@ -34,20 +33,20 @@ fun SavixBottomNav(
     modifier: Modifier = Modifier
 ) {
     NavigationBar(
-        containerColor = SavixSurface,
+        containerColor = Color.White.copy(alpha = 0.75f),
         tonalElevation = 0.dp,
-        windowInsets = NavigationBarDefaults.windowInsets, // handles system bar alignment automatically
+        windowInsets = NavigationBarDefaults.windowInsets,
         modifier = modifier
             .height(64.dp)
             .border(1.dp, SavixCardBorder, RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp))
-            .navigationBarsPadding() // Satisfies technical edge-to-edge safe area criteria
+            .navigationBarsPadding()
     ) {
         val items = listOf(
-            Triple("home", Icons.Default.Home, "Home"),
-            Triple("transactions", Icons.Default.SwapHoriz, "Ledger"),
-            Triple("bills", Icons.Default.Receipt, "Bills"),
-            Triple("accounts", Icons.Default.AccountBalance, "Vaults"),
-            Triple("settings", Icons.Default.Settings, "Config")
+            Triple("home", Icons.Default.Home, "home"),
+            Triple("transactions", Icons.Default.SwapHoriz, "ledger"),
+            Triple("bills", Icons.Default.Receipt, "bills"),
+            Triple("accounts", Icons.Default.AccountBalance, "vaults"),
+            Triple("settings", Icons.Default.Settings, "config")
         )
 
         items.forEach { (route, icon, label) ->
@@ -65,14 +64,14 @@ fun SavixBottomNav(
                 },
                 label = {
                     Text(
-                        text = label,
+                        text = label.lowercase(),
                         style = MaterialTheme.typography.labelSmall
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = SavixPrimaryLight,
-                    selectedTextColor = SavixTextBright,
-                    indicatorColor = SavixPrimaryDark, // custom green active pill bg
+                    selectedIconColor = SavixPrimary,
+                    selectedTextColor = SavixPrimary,
+                    indicatorColor = SavixPrimaryLight.copy(alpha = 0.2f),
                     unselectedIconColor = SavixTextSecondary,
                     unselectedTextColor = SavixTextSecondary
                 )

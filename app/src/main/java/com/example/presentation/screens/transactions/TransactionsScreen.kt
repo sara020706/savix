@@ -32,17 +32,38 @@ import com.example.presentation.viewmodel.TransactionsViewModel
 import com.example.presentation.widgets.*
 import com.example.ui.theme.*
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+
 /**
  * Screen exposing complete Ledger entries compiled across monthly encrypted files on memory.
  * Features inline filtering overlays, search queries and cash flow summary metrics cards.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     transactionsViewModel: TransactionsViewModel,
     onNavigateToAddTransaction: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val currentCal = remember { java.util.Calendar.getInstance() }
+    val month1 = currentCal.get(java.util.Calendar.MONTH) + 1
+    val year1 = currentCal.get(java.util.Calendar.YEAR)
+    val label1 = ((currentCal.getDisplayName(java.util.Calendar.MONTH, java.util.Calendar.LONG, java.util.Locale.US) ?: "") + " " + year1).lowercase()
+
+    val prevCal = remember {
+        java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }
+    }
+    val month2 = prevCal.get(java.util.Calendar.MONTH) + 1
+    val year2 = prevCal.get(java.util.Calendar.YEAR)
+    val label2 = ((prevCal.getDisplayName(java.util.Calendar.MONTH, java.util.Calendar.LONG, java.util.Locale.US) ?: "") + " " + year2).lowercase()
+
     val uiState by transactionsViewModel.uiState.collectAsState()
     val searchQuery by transactionsViewModel.searchQuery.collectAsState()
     val selectedMonth by transactionsViewModel.selectedMonth.collectAsState()
@@ -50,6 +71,9 @@ fun TransactionsScreen(
     val selectedAccountId by transactionsViewModel.selectedAccountId.collectAsState()
     val selectedCategoryId by transactionsViewModel.selectedCategoryId.collectAsState()
     val selectedType by transactionsViewModel.selectedType.collectAsState()
+
+    var showDeleteConfirmSheet by remember { mutableStateOf(false) }
+    var selectedTransactionToDelete by remember { mutableStateOf<Transaction?>(null) }
 
     // Query on startups
     LaunchedEffect(Unit) {
@@ -59,14 +83,15 @@ fun TransactionsScreen(
     Scaffold(
         topBar = {
             SavixAppBar(
-                title = "Secure Cash Ledger",
+                title = "secure cash ledger",
                 actions = {
                     IconButton(onClick = onNavigateToAddTransaction) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add", tint = SavixPrimary)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "add", tint = SavixPrimary)
                     }
                 }
             )
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         containerColor = SavixBackground,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
@@ -79,13 +104,13 @@ fun TransactionsScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { transactionsViewModel.updateSearchQuery(it) },
-                placeholder = { Text("Search Swiggy, KFC, Amazon...", color = SavixTextMuted) },
+                placeholder = { Text("search merchants, categories, notes...", color = SavixTextMuted) },
                 singleLine = true,
                 leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = SavixTextSecondary) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { transactionsViewModel.updateSearchQuery("") }) {
-                            Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear", tint = SavixTextSecondary)
+                            Icon(imageVector = Icons.Default.Clear, contentDescription = "clear", tint = SavixTextSecondary)
                         }
                     }
                 },
@@ -104,39 +129,45 @@ fun TransactionsScreen(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             )
 
-            // B. Filter chips scrolls (Month, Type etc)
+            // B. Filter chips scrolls
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // 1. Months chips (May vs June 2026)
+                // 1. Months chips
                 item {
                     FilterChip(
-                        selected = selectedMonth == 6,
-                        onClick = { transactionsViewModel.changeMonth(6) },
-                        label = { Text("June 2026") },
+                        selected = selectedMonth == month1,
+                        onClick = {
+                            transactionsViewModel.changeYear(year1)
+                            transactionsViewModel.changeMonth(month1)
+                        },
+                        label = { Text(label1) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryDark,
-                            selectedLabelColor = SavixTextBright,
+                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
+                            selectedLabelColor = SavixPrimary,
                             containerColor = SavixSurface,
                             labelColor = SavixTextSecondary
                         ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == 6, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
+                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == month1, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
                     )
                 }
                 item {
                     FilterChip(
-                        selected = selectedMonth == 5,
-                        onClick = { transactionsViewModel.changeMonth(5) },
-                        label = { Text("May 2026") },
+                        selected = selectedMonth == month2,
+                        onClick = {
+                            transactionsViewModel.changeYear(year2)
+                            transactionsViewModel.changeMonth(month2)
+                        },
+                        label = { Text(label2) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryDark,
-                            selectedLabelColor = SavixTextBright,
+                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
+                            selectedLabelColor = SavixPrimary,
                             containerColor = SavixSurface,
                             labelColor = SavixTextSecondary
                         ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == 5, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
+                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == month2, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
                     )
                 }
 
@@ -148,10 +179,10 @@ fun TransactionsScreen(
                             if (selectedType == "debit") transactionsViewModel.filterByType(null)
                             else transactionsViewModel.filterByType("debit")
                         },
-                        label = { Text("Expenses Only") },
+                        label = { Text("expenses only") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryDark,
-                            selectedLabelColor = SavixTextBright,
+                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
+                            selectedLabelColor = SavixPrimary,
                             containerColor = SavixSurface,
                             labelColor = SavixTextSecondary
                         ),
@@ -165,10 +196,10 @@ fun TransactionsScreen(
                             if (selectedType == "credit") transactionsViewModel.filterByType(null)
                             else transactionsViewModel.filterByType("credit")
                         },
-                        label = { Text("Income Only") },
+                        label = { Text("income only") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryDark,
-                            selectedLabelColor = SavixTextBright,
+                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
+                            selectedLabelColor = SavixPrimary,
                             containerColor = SavixSurface,
                             labelColor = SavixTextSecondary
                         ),
@@ -177,7 +208,7 @@ fun TransactionsScreen(
                 }
             }
 
-            // C. Live summary values rollup of current selection
+            // C. Live summary values rollup
             when (val state = uiState) {
                 is TransactionsState.Loading -> {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -186,7 +217,7 @@ fun TransactionsScreen(
                 }
                 is TransactionsState.Error -> {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Text(text = state.message, color = SavixDebit, fontSize = 14.sp)
+                        Text(text = state.message.lowercase(), color = SavixDebit, fontSize = 14.sp)
                     }
                 }
                 is TransactionsState.Success -> {
@@ -220,7 +251,7 @@ fun TransactionsScreen(
                             colors = CardDefaults.cardColors(containerColor = SavixSurface)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("TOTAL RECEIVED", color = SavixTextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("total received", color = SavixTextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 AmountText(totalInflow, "credit", style = SavixTextStyle.amountCredit)
                             }
@@ -233,7 +264,7 @@ fun TransactionsScreen(
                             colors = CardDefaults.cardColors(containerColor = SavixSurface)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("TOTAL SPENT", color = SavixTextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("total spent", color = SavixTextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 AmountText(totalOutflow, "debit", style = SavixTextStyle.amountDebit)
                             }
@@ -243,7 +274,7 @@ fun TransactionsScreen(
                     // D. List of ledger rows
                     if (filteredTxs.isEmpty()) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            Text("No transactions match selections.", color = SavixTextSecondary)
+                            Text("no transactions match selections.", color = SavixTextSecondary)
                         }
                     } else {
                         LazyColumn(
@@ -252,10 +283,90 @@ fun TransactionsScreen(
                         ) {
                             items(filteredTxs) { tx ->
                                 val matchedCat = categories.find { it.id == tx.categoryId }
-                                TransactionRow(transaction = tx, category = matchedCat)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onLongClick = {
+                                                selectedTransactionToDelete = tx
+                                                showDeleteConfirmSheet = true
+                                            },
+                                            onClick = {}
+                                        )
+                                ) {
+                                    TransactionRow(
+                                        transaction = tx,
+                                        category = matchedCat,
+                                        onDeleteClick = {
+                                            selectedTransactionToDelete = tx
+                                            showDeleteConfirmSheet = true
+                                        }
+                                    )
+                                }
                                 HorizontalDivider(color = SavixCardBorder, thickness = 0.5.dp)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirmSheet && selectedTransactionToDelete != null) {
+        val tx = selectedTransactionToDelete!!
+        val accounts = (uiState as? TransactionsState.Success)?.accounts ?: emptyList()
+        val accountName = accounts.find { it.id == tx.accountId }?.name ?: "unknown account"
+
+        ModalBottomSheet(
+            onDismissRequest = { showDeleteConfirmSheet = false },
+            containerColor = SavixSurfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = "delete transaction",
+                    color = SavixTextBright,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "delete ${tx.merchant.lowercase()} ₹${com.example.core.utils.CurrencyFormatter.format(tx.amount)}? this will reverse the balance on ${accountName.lowercase()}.",
+                    color = SavixTextSecondary,
+                    fontSize = 15.sp
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    GhostButton(
+                        text = "cancel",
+                        onClick = { showDeleteConfirmSheet = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                transactionsViewModel.deleteTransaction(context, tx.id)
+                                showDeleteConfirmSheet = false
+                                snackbarHostState.showSnackbar("transaction deleted")
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFEA4335),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text("delete", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

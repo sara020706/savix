@@ -47,7 +47,7 @@ fun DashboardScreen(
     Scaffold(
         topBar = {
             SavixAppBar(
-                title = "Savix Secure Ledger"
+                title = "savix secure ledger"
             )
         },
         floatingActionButton = {
@@ -60,9 +60,9 @@ fun DashboardScreen(
                 modifier = Modifier
                     .padding(bottom = 8.dp)
                     .size(56.dp)
-                    .background(GeminiGradient, RoundedCornerShape(16.dp))
+                    .background(SavixBrandGradient, RoundedCornerShape(16.dp))
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Transaction", modifier = Modifier.size(24.dp))
+                Icon(imageVector = Icons.Default.Add, contentDescription = "add transaction", modifier = Modifier.size(24.dp))
             }
         },
         containerColor = SavixBackground,
@@ -90,9 +90,9 @@ fun DashboardScreen(
                 ) {
                     Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = SavixDebit, modifier = Modifier.size(48.dp))
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(text = state.message, color = SavixTextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(text = state.message.lowercase(), color = SavixTextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
-                    GhostButton(text = "RETRY DECRYPT", onClick = { dashboardViewModel.loadDashboard() })
+                    GhostButton(text = "retry decrypt", onClick = { dashboardViewModel.loadDashboard() })
                 }
             }
             is DashboardState.Success -> {
@@ -104,11 +104,11 @@ fun DashboardScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    // 1. Net worth Hero Metric (tabular displayLarge numbers)
+                    // 1. Net worth Hero Metric
                     item {
                         Column {
                             Text(
-                                text = "OFFLINE NET WORTH",
+                                text = "offline net worth",
                                 style = SavixTextStyle.labelCaps,
                                 color = SavixTextSecondary
                             )
@@ -120,7 +120,7 @@ fun DashboardScreen(
                         }
                     }
 
-                    // 2. Impending bill alert card (Only renders if count > 0)
+                    // 2. Impending bill alert card
                     if (summary.upcomingBills.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(20.dp))
@@ -139,13 +139,13 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "IMPENDING BILL PAYMENT REMINDER",
+                                            text = "impending bill payment reminder",
                                             style = SavixTextStyle.labelCaps,
                                             color = SavixDebit
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "You have ${summary.upcomingBills.size} bills due in the next 7 days. Pay off now to avoid overdues.",
+                                            text = "you have ${summary.upcomingBills.size} bills due in the next 7 days. pay off now to avoid overdues.",
                                             color = SavixTextPrimary,
                                             fontSize = 13.sp
                                         )
@@ -157,7 +157,7 @@ fun DashboardScreen(
 
                     // 3. Vaults horizontal scroll context (Accounts)
                     item {
-                        SectionHeader(text = "YOUR CASH VAULTS & BANK ACCOUNTS")
+                        SectionHeader(text = "your cash vaults & bank accounts")
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -170,7 +170,7 @@ fun DashboardScreen(
 
                     // 4. Monthly Credit vs Debit volumes custom chart
                     item {
-                        SectionHeader(text = "MONTHLY CASH FLOW MONITOR")
+                        SectionHeader(text = "monthly cash flow monitor")
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = SavixSurface),
@@ -185,14 +185,14 @@ fun DashboardScreen(
                                 ) {
                                     // Legend indicators
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(10.dp).background(SavixPrimary))
+                                        Box(modifier = Modifier.size(10.dp).background(SavixCredit))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Credits/Inflow", fontSize = 11.sp, color = SavixTextSecondary)
+                                        Text("credits/inflow", fontSize = 11.sp, color = SavixTextSecondary)
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(modifier = Modifier.size(10.dp).background(SavixDebit))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Debits/Outflow", fontSize = 11.sp, color = SavixTextSecondary)
+                                        Text("debits/outflow", fontSize = 11.sp, color = SavixTextSecondary)
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -203,7 +203,7 @@ fun DashboardScreen(
 
                     // 5. Category budget caps utilization bars
                     item {
-                        SectionHeader(text = "MONTHLY CATEGORIES SPENDING LIMITS")
+                        SectionHeader(text = "monthly categories spending limits")
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = SavixSurface),
@@ -213,7 +213,8 @@ fun DashboardScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 val categories = CategoryRepository.loadCategories()
-                                val juneTotals = summary.categoryTotals["2026-06"] ?: emptyMap()
+                                val currentMonthKey = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+                                val juneTotals = summary.categoryTotals[currentMonthKey] ?: emptyMap()
 
                                 categories.forEach { cat ->
                                     val spentCap = juneTotals[cat.id]
@@ -229,9 +230,9 @@ fun DashboardScreen(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                Text(text = cat.name, color = SavixTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                                Text(text = cat.name.lowercase(), color = SavixTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                                 Text(
-                                                    text = "${CurrencyFormatter.format(spent)} of ${CurrencyFormatter.format(cap)}",
+                                                    text = "${CurrencyFormatter.format(spent)} of ${CurrencyFormatter.format(cap)}".lowercase(),
                                                     color = if (isOvercap) SavixDebit else SavixTextSecondary,
                                                     fontSize = 12.sp,
                                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
@@ -253,7 +254,7 @@ fun DashboardScreen(
 
                     // 6. Recent ledger entries
                     item {
-                        SectionHeader(text = "RECENT LEDGER ENTRIES")
+                        SectionHeader(text = "recent ledger entries")
                     }
 
                     if (summary.recentTransactions.isEmpty()) {
@@ -264,7 +265,7 @@ fun DashboardScreen(
                                     .fillMaxWidth()
                                     .padding(vertical = 24.dp)
                             ) {
-                                Text(text = "No recent transactions logged.", color = SavixTextSecondary, fontSize = 14.sp)
+                                Text(text = "no recent transactions logged.", color = SavixTextSecondary, fontSize = 14.sp)
                             }
                         }
                     } else {
@@ -282,15 +283,16 @@ fun DashboardScreen(
 }
 
 /**
- * Solid flat canvas custom bar chart representing historical Credit vs Debit values without shadows.
+ * Solid flat canvas custom bar chart representing historical Credit vs Debit values.
  */
 @Composable
 fun MetricBarChart(
     monthlyTotals: Map<String, MonthlyTotal>,
     modifier: Modifier = Modifier
 ) {
-    // Select latest 3 months in 2026 (May, June) chronologically as bars
-    val orderedKeys = listOf("2026-05", "2026-06")
+    val orderedKeys = monthlyTotals.keys.sorted().ifEmpty {
+        listOf(java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date()))
+    }
 
     Box(
         modifier = modifier
@@ -308,7 +310,7 @@ fun MetricBarChart(
                 maxRecordAmount = maxOf(maxRecordAmount, stats.credit, stats.debit)
             }
 
-            // Draw horizontal budget coordinate labels
+            // Draw horizontal coordinate lines
             for (step in 0..2) {
                 val yCoord = canvasH - 20f - (step * (canvasH - 40f) / 2)
                 drawLine(
@@ -325,17 +327,16 @@ fun MetricBarChart(
                 val groupLeft = i * slotWidth
                 val groupCenter = groupLeft + slotWidth / 2f
 
-                // Debit bar offset math
+                // Debit bar
                 val debitBarHeight = (stats.debit / maxRecordAmount * (canvasH - 40f)).toFloat()
                 val debitLeft = groupCenter - 22f
                 val debitTop = canvasH - 20f - debitBarHeight
 
-                // Credit bar offset math
+                // Credit bar
                 val creditBarHeight = (stats.credit / maxRecordAmount * (canvasH - 40f)).toFloat()
                 val creditLeft = groupCenter + 2f
                 val creditTop = canvasH - 20f - creditBarHeight
 
-                // Write flat rects
                 if (debitBarHeight > 0f) {
                     drawRect(
                         color = SavixDebit,
@@ -346,7 +347,7 @@ fun MetricBarChart(
 
                 if (creditBarHeight > 0f) {
                     drawRect(
-                        brush = GeminiGradient,
+                        color = SavixCredit,
                         topLeft = androidx.compose.ui.geometry.Offset(creditLeft, creditTop),
                         size = androidx.compose.ui.geometry.Size(20f, creditBarHeight)
                     )

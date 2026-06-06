@@ -48,21 +48,40 @@ object SummaryRepository {
     }
 
     /**
-     * Queries files of both May and June to aggregate and save a unified system summary state.
+     * Queries all files in the vault matching transactions_*.enc to aggregate and save a unified system summary state.
      */
     fun generateAndSaveNewSummary(): Summary {
         val accounts = AccountRepository.loadAccounts()
         val bills = BillRepository.loadBills()
         val categories = CategoryRepository.loadCategories()
-
-        val allTx = mutableListOf<Transaction>().apply {
-            addAll(TransactionRepository.loadMonthlyTransactions(2026, 5))
-            addAll(TransactionRepository.loadMonthlyTransactions(2026, 6))
-        }
+        val allTx = loadAllTransactionsFromVault()
 
         val summary = recalculateSummary(accounts, bills, categories, allTx)
         saveSummary(summary)
         return summary
+    }
+
+    /**
+     * Loads all transactions from all monthly chunk files on disk.
+     */
+    fun loadAllTransactionsFromVault(): List<Transaction> {
+        val key = SessionManager.getActiveKey()
+        val allTx = mutableListOf<Transaction>()
+        try {
+            val vaultDir = FileService.getVaultDirectory()
+            val files = vaultDir.listFiles() ?: return emptyList()
+            for (file in files) {
+                if (file.name.startsWith("transactions_") && file.name.endsWith(".enc")) {
+                    val decryptedBytes = FileService.readEncrypted(file.name, key)
+                    val json = String(decryptedBytes, Charsets.UTF_8)
+                    val txs = MoshiHelper.fromJsonList<Transaction>(json) ?: emptyList()
+                    allTx.addAll(txs)
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+        return allTx
     }
 
     /**
@@ -75,6 +94,8 @@ object SummaryRepository {
         categories: List<Category>,
         allTransactions: List<Transaction>
     ): Summary {
+        val currentMonthStr = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+
         // 1. Rollup totals
         val totalBalances = mutableMapOf("cash" to 0.0, "bank" to 0.0, "upi" to 0.0, "credit" to 0.0)
         var netWorth = 0.0
@@ -88,7 +109,7 @@ object SummaryRepository {
         // 2. Rollup Monthly volumes (YYYY-MM to debit/credit maps)
         val monthlyTotals = mutableMapOf<String, MonthlyTotal>()
         allTransactions.forEach { tx ->
-            val dateKey = if (tx.date.length >= 7) tx.date.substring(0, 7) else "2026-06"
+            val dateKey = if (tx.date.length >= 7) tx.date.substring(0, 7) else currentMonthStr
             val currentTotal = monthlyTotals[dateKey] ?: MonthlyTotal(0.0, 0.0)
             if (tx.type.equals("debit", ignoreCase = true)) {
                 monthlyTotals[dateKey] = currentTotal.copy(debit = currentTotal.debit + tx.amount)
@@ -100,7 +121,7 @@ object SummaryRepository {
         // 3. Rollup Category Limits (YYYY-MM to Category to SpentCap)
         val categoryTotals = mutableMapOf<String, MutableMap<String, CategorySpentCap>>()
         allTransactions.forEach { tx ->
-            val dateKey = if (tx.date.length >= 7) tx.date.substring(0, 7) else "2026-06"
+            val dateKey = if (tx.date.length >= 7) tx.date.substring(0, 7) else currentMonthStr
             val monthMap = categoryTotals.getOrPut(dateKey) { mutableMapOf() }
 
             val matchCat = categories.find { it.id == tx.categoryId }
@@ -124,8 +145,12 @@ object SummaryRepository {
             remainingDays in 0..7
         }
 
+        val utcTimestamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date())
+
         return Summary(
-            lastUpdated = "2026-06-06T13:55:00Z",
+            lastUpdated = utcTimestamp,
             totalBalances = totalBalances,
             netWorth = netWorth,
             monthlyTotals = monthlyTotals,
@@ -208,19 +233,9 @@ object SummaryRepository {
             val categories = CategoryRepository.loadCategories()
 
             // Build dynamic full active list to recalculate
-            val dynamicAllTx = mutableListOf<Transaction>().apply {
-                addAll(TransactionRepository.loadMonthlyTransactions(2026, 5))
-                addAll(TransactionRepository.loadMonthlyTransactions(2026, 6))
-            }
-            
-            // Add current transaction if we added to other months than 5 or 6 (to safeguard calculations)
-            if ((year != 2026 || (month != 5 && month != 6))) {
-                dynamicAllTx.add(transaction)
-            } else {
-                // Ensure latest transaction replaces older reference in memory mapping list
-                dynamicAllTx.removeAll { it.id == transaction.id }
-                dynamicAllTx.add(transaction)
-            }
+            val dynamicAllTx = loadAllTransactionsFromVault().toMutableList()
+            dynamicAllTx.removeAll { it.id == transaction.id }
+            dynamicAllTx.add(transaction)
 
             val summaryResult = recalculateSummary(accountStream, billsStream, categories, dynamicAllTx)
             saveSummary(summaryResult)
