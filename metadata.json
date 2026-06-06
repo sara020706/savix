@@ -1,0 +1,6 @@
+{
+  "name": "Savix",
+  "description": "A fully local, privacy-first personal budget planner tracking spending, accounts, bills, and recurring payments with AES-256-GCM encryption at rest.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
