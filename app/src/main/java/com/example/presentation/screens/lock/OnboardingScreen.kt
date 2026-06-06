@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.presentation.viewmodel.SessionViewModel
 import com.example.presentation.widgets.PrimaryButton
+import com.example.presentation.widgets.SavixLogo
 import com.example.ui.theme.*
 
 /**
@@ -41,6 +42,7 @@ fun OnboardingScreen(
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf("") }
 
     val errorState by sessionViewModel.errorState.collectAsState()
     val successState by sessionViewModel.successState.collectAsState()
@@ -50,7 +52,7 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(SavixSurfaceDim)
             .padding(24.dp)
-            .windowInsetsPadding(WindowInsets.safeDrawing) // Avoid camera notch clippings
+            .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -60,18 +62,10 @@ fun OnboardingScreen(
                 .align(Alignment.Center)
         ) {
             // A. Logo Wordmark + Tagline
+            SavixLogo()
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "SAVIX",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 4.sp,
-                style = androidx.compose.ui.text.TextStyle(
-                    brush = GeminiGradient
-                )
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Your money. Only yours.",
+                text = "your money. only yours.",
                 color = SavixTextSecondary,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
@@ -81,7 +75,7 @@ fun OnboardingScreen(
 
             // B. Interactive Input Fields
             Text(
-                text = "CHOOSE MASTER PASSWORD",
+                text = "choose master password",
                 style = SavixTextStyle.labelCaps,
                 color = SavixTextMuted,
                 modifier = Modifier.align(Alignment.Start)
@@ -90,7 +84,7 @@ fun OnboardingScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = { Text("At least 8 characters", color = SavixTextMuted) },
+                placeholder = { Text("at least 8 characters", color = SavixTextMuted) },
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -115,7 +109,7 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "CONFIRM PASSWORD",
+                text = "confirm password",
                 style = SavixTextStyle.labelCaps,
                 color = SavixTextMuted,
                 modifier = Modifier.align(Alignment.Start)
@@ -124,7 +118,7 @@ fun OnboardingScreen(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                placeholder = { Text("Re-enter master password", color = SavixTextMuted) },
+                placeholder = { Text("re-enter master password", color = SavixTextMuted) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -143,9 +137,9 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // C. Error Notifications
-            errorState?.let { err ->
+            (errorState ?: localError).takeIf { it.isNotEmpty() }?.let { err ->
                 Text(
-                    text = err,
+                    text = err.lowercase(),
                     color = SavixDebit,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
@@ -156,15 +150,24 @@ fun OnboardingScreen(
 
             // D. CTA Submission triggers
             PrimaryButton(
-                text = "INITIATE VAULT CRYPTO",
+                text = "initiate vault crypto",
                 onClick = {
-                    if (password != confirmPassword) {
-                        sessionViewModel.setupMasterPassword(context, "") // Triggers field clear/validation
-                        // Explicit validation fail
-                        return@PrimaryButton
-                    }
-                    if (sessionViewModel.setupMasterPassword(context, password)) {
-                        onOnboardCompleted()
+                    when {
+                        password.isEmpty() || confirmPassword.isEmpty() -> {
+                            localError = "both password fields are required."
+                        }
+                        password.length < 8 -> {
+                            localError = "master password must be at least 8 characters."
+                        }
+                        password != confirmPassword -> {
+                            localError = "passwords do not match. please try again."
+                        }
+                        else -> {
+                            localError = ""
+                            if (sessionViewModel.setupMasterPassword(context, password)) {
+                                onOnboardCompleted()
+                            }
+                        }
                     }
                 }
             )
@@ -186,7 +189,7 @@ fun OnboardingScreen(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "END-TO-END ENCRYPTED",
+                text = "end-to-end encrypted",
                 style = SavixTextStyle.labelCaps,
                 color = SavixTextMuted
             )

@@ -70,10 +70,10 @@ fun AddTransactionScreen(
     Scaffold(
         topBar = {
             SavixAppBar(
-                title = "Log Local Transaction",
+                title = "log local transaction",
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = SavixTextBright)
+                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "back", tint = SavixTextBright)
                     }
                 }
             )
@@ -108,7 +108,7 @@ fun AddTransactionScreen(
                         .clickable { type = "debit" }
                 ) {
                     Text(
-                        text = "DEBIT/EXPENSE",
+                        text = "debit/expense",
                         color = if (type == "debit") Color.White else SavixTextSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -127,7 +127,7 @@ fun AddTransactionScreen(
                         .clickable { type = "credit" }
                 ) {
                     Text(
-                        text = "CREDIT/INCOME",
+                        text = "credit/income",
                         color = if (type == "credit") Color.White else SavixTextSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -139,7 +139,7 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // 2. Numerical Input Value (Amount in Rupees)
-            Text(text = "AMOUNT (INR ₹)", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "amount (inr ₹)", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = amountStr,
@@ -163,12 +163,12 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 3. Merchant nick
-            Text(text = "MERCHANT/PAYEE", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "merchant/payee", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = merchant,
                 onValueChange = { merchant = it },
-                placeholder = { Text("E.g., Swiggy, Netflix, Tata Power", color = SavixTextMuted) },
+                placeholder = { Text("e.g., dinner, subscription, utility bills", color = SavixTextMuted) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = SavixTextPrimary,
@@ -185,11 +185,11 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 4. Source account selection Dropdown
-            Text(text = "SOURCE ACCOUNT/WALLET", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "source account/wallet", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = selectedAccount?.name ?: "Select Vault Account",
+                    value = selectedAccount?.name?.lowercase() ?: "select vault account",
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
@@ -202,22 +202,21 @@ fun AddTransactionScreen(
                         unfocusedBorderColor = SavixCardBorder
                     ),
                     shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .matchParentSize()
                         .clickable { accDropdownExpanded = true }
                 )
                 // Expanded Overlay Menu
                 DropdownMenu(
                     expanded = accDropdownExpanded,
-                    onDismissRequest = { accDropdownExpanded = false },
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .background(SavixSurfaceElevated)
-                        .border(1.dp, SavixCardBorder, RoundedCornerShape(4.dp))
+                    onDismissRequest = { accDropdownExpanded = false }
                 ) {
                     accountsList.forEach { acc ->
                         DropdownMenuItem(
-                            text = { Text("${acc.name} (${acc.type.uppercase()})", color = SavixTextPrimary) },
+                            text = { Text("${acc.name} (${acc.type.lowercase()})".lowercase(), color = SavixTextPrimary) },
                             onClick = {
                                 selectedAccount = acc
                                 accDropdownExpanded = false
@@ -230,11 +229,11 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 5. Category budget selection Dropdown
-            Text(text = "BUDGET CATEGORY", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "budget category", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = selectedCategory?.name ?: "Select Budget Cap",
+                    value = selectedCategory?.name?.lowercase() ?: "select budget cap",
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
@@ -247,21 +246,20 @@ fun AddTransactionScreen(
                         unfocusedBorderColor = SavixCardBorder
                     ),
                     shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .matchParentSize()
                         .clickable { catDropdownExpanded = true }
                 )
                 DropdownMenu(
                     expanded = catDropdownExpanded,
-                    onDismissRequest = { catDropdownExpanded = false },
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .background(SavixSurfaceElevated)
-                        .border(1.dp, SavixCardBorder, RoundedCornerShape(4.dp))
+                    onDismissRequest = { catDropdownExpanded = false }
                 ) {
                     categoriesList.forEach { cat ->
                         DropdownMenuItem(
-                            text = { Text(cat.name, color = SavixTextPrimary) },
+                            text = { Text(cat.name.lowercase(), color = SavixTextPrimary) },
                             onClick = {
                                 selectedCategory = cat
                                 catDropdownExpanded = false
@@ -274,11 +272,11 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 6. Payment Modes selection Dropdown
-            Text(text = "PAYMENT MODE", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "payment mode", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = mode.uppercase(),
+                    value = mode.lowercase(),
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
@@ -291,21 +289,20 @@ fun AddTransactionScreen(
                         unfocusedBorderColor = SavixCardBorder
                     ),
                     shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .matchParentSize()
                         .clickable { modeDropdownExpanded = true }
                 )
                 DropdownMenu(
                     expanded = modeDropdownExpanded,
-                    onDismissRequest = { modeDropdownExpanded = false },
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .background(SavixSurfaceElevated)
-                        .border(1.dp, SavixCardBorder, RoundedCornerShape(4.dp))
+                    onDismissRequest = { modeDropdownExpanded = false }
                 ) {
                     modeOptions.forEach { opt ->
                         DropdownMenuItem(
-                            text = { Text(opt.uppercase(), color = SavixTextPrimary) },
+                            text = { Text(opt.lowercase(), color = SavixTextPrimary) },
                             onClick = {
                                 mode = opt
                                 modeDropdownExpanded = false
@@ -318,12 +315,12 @@ fun AddTransactionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 7. Context specs
-            Text(text = "DETAILS/NOTES (OPTIONAL)", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+            Text(text = "details/notes (optional)", style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                placeholder = { Text("E.g., Dinner with family or fuel refills", color = SavixTextMuted) },
+                placeholder = { Text("e.g., dinner with family or fuel refills", color = SavixTextMuted) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = SavixTextPrimary,
                     unfocusedTextColor = SavixTextPrimary,
@@ -340,7 +337,7 @@ fun AddTransactionScreen(
 
             // 8. Log local details
             PrimaryButton(
-                text = "LOG LOCAL TRANSACTION",
+                text = "log local transaction",
                 onClick = {
                     val amount = amountStr.toDoubleOrNull() ?: 0.0
                     if (amount <= 0.0 || merchant.trim().isEmpty() || selectedAccount == null || selectedCategory == null) {
@@ -358,7 +355,7 @@ fun AddTransactionScreen(
                         type = type,
                         mode = mode,
                         merchant = merchant.trim(),
-                        description = description.trim().ifEmpty { "Cash ledger log" },
+                        description = description.trim().ifEmpty { "cash ledger log" },
                         notes = null,
                         accountId = selectedAccount!!.id,
                         categoryId = selectedCategory!!.id,

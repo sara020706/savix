@@ -45,9 +45,13 @@ class SettingsViewModel : ViewModel() {
 
                 // 1. Verify old credentials match active key states
                 val verifiedKey = CryptoService.verifyAndUnlock(context, oldPass)
+                    ?: throw VaultException(
+                        VaultExceptionType.WRONG_PASSWORD,
+                        "Password verification failed: Entered current password is incorrect."
+                    )
                 if (!verifiedKey.encoded.contentEquals(activeKey.encoded)) {
                     throw VaultException(
-                        VaultExceptionType.INVALID_PASSWORD,
+                        VaultExceptionType.WRONG_PASSWORD,
                         "Password verification failed: Entered current password is incorrect."
                     )
                 }
@@ -115,12 +119,9 @@ class SettingsViewModel : ViewModel() {
                 val checkBytes = "VAULT_OK_V1".toByteArray(Charsets.UTF_8)
                 val verificationBlob = CryptoService.encrypt(checkBytes, newKey)
 
-                // Write credentials structure to shared preferences
-                val securityPrefs = context.getSharedPreferences("savix_security_prefs", Context.MODE_PRIVATE)
-                securityPrefs.edit()
-                    .putString("savix_vault_salt_b64", Base64.encodeToString(newSalt, Base64.NO_WRAP))
-                    .putString("savix_verification_blob_b64", Base64.encodeToString(verificationBlob, Base64.NO_WRAP))
-                    .apply()
+                // Write credentials structure to EncryptedPrefsHelper (same as CryptoService)
+                com.example.core.security.EncryptedPrefsHelper.write(context, "savix_vault_salt_b64", Base64.encodeToString(newSalt, Base64.NO_WRAP))
+                com.example.core.security.EncryptedPrefsHelper.write(context, "savix_verification_blob_b64", Base64.encodeToString(verificationBlob, Base64.NO_WRAP))
 
                 // 6. Transition live key SessionManager reference
                 SessionManager.unlock(newKey)

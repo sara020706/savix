@@ -3,56 +3,55 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Gemini Signature Brand Colors
-val GeminiBlue = Color(0xFF4285F4)
-val GeminiCyan = Color(0xFF22D3EE)
-val GeminiPurple = Color(0xFFA855F7)
-val GeminiPink = Color(0xFFF43F5E)
+// Google Signature Brand Colors
+val GoogleBlue = Color(0xFF4285F4)
+val GoogleRed = Color(0xFFEA4335)
+val GoogleYellow = Color(0xFFFBBC05)
+val GoogleGreen = Color(0xFF34A853)
 
-val GeminiGradient = Brush.linearGradient(
-    colors = listOf(GeminiBlue, GeminiCyan, GeminiPurple, GeminiPink)
+val SavixBrandGradient = Brush.linearGradient(
+    colors = listOf(GoogleBlue, GoogleRed, GoogleYellow, GoogleGreen)
 )
 
-// Page scaffold background - Ultra-classy cosmic obsidian
-val SavixBackground = Color(0xFF080612)
+// Page scaffold background - Clean geometric light theme
+val SavixBackground = Color(0xFFF8F9FA)
 
 // Onboarding lock container backgrounds
-val SavixSurfaceDim = Color(0xFF0F0C1E)
+val SavixSurfaceDim = Color(0xFFFFFFFF)
 
-// Component card backgrounds - Frosted glass translucent purple-tinted slate
-val SavixSurface = Color(0xBE15112B) // ~75% opacity
+// Component card backgrounds - White cards with subtle outline
+val SavixSurface = Color(0xFFFFFFFF)
 
 // Overlays and modals
-val SavixSurfaceElevated = Color(0xDE231E44) // ~87% opacity
+val SavixSurfaceElevated = Color(0xFFF1F3F4)
 
 // Rounded icon circles inside details grids - translucent highlight
-val SavixIconCircle = Color(0x33818CF8) // ~20% opacity indigo
+val SavixIconCircle = Color(0x1F4285F4) // 12% opacity Google Blue
 
-// Brand Accents - Elegant Gemini violet
-val SavixPrimary = Color(0xFFA855F7)
-val SavixPrimaryLight = Color(0xFFC084FC)
-val SavixPrimaryDark = Color(0xFF6B21A8)
-val SavixPrimaryDarker = Color(0xFF4C1D95)
+// Brand Accents
+val SavixPrimary = Color(0xFF4285F4)
+val SavixPrimaryLight = Color(0xFF8AB4F8)
+val SavixPrimaryDark = Color(0xFF174EA6)
+val SavixPrimaryDarker = Color(0xFF185ABC)
 
-// Typography Palettes - soft and bright lavender-white pairing
-val SavixTextPrimary = Color(0xFFF1F0FF) // Soft Lavender-White
-val SavixTextBright = Color(0xFFFFFFFF)
-val SavixTextSecondary = Color(0xFF9E99B3) // Soft grey-purple
-val SavixTextMuted = Color(0xFF5E5775)
+// Typography Palettes - Charcoal pairings
+val SavixTextPrimary = Color(0xFF202124) // Charcoal
+val SavixTextBright = Color(0xFF202124) // Charcoal
+val SavixTextSecondary = Color(0xFF5F6368) // Muted charcoal/gray
+val SavixTextMuted = Color(0xFF80868B)
 val SavixTextOnPrimary = Color(0xFFFFFFFF)
 
-// Semantic Identifiers - classy soft shades
-val SavixDebit = Color(0xFFFB7185) // Coral Rose
-val SavixDebitLight = Color(0xFFFDA4AF)
-val SavixCredit = Color(0xFF22D3EE) // Electric Cyan
-val SavixWarning = Color(0xFFFBBF24) // Amber Yellow
-val SavixError = Color(0xFFEF4444)
+// Semantic Identifiers - Google colors
+val SavixDebit = Color(0xFFEA4335) // Google Red
+val SavixDebitLight = Color(0xFFFAD2CF)
+val SavixCredit = Color(0xFF34A853) // Google Green
+val SavixWarning = Color(0xFFFBBC05) // Google Yellow
+val SavixError = Color(0xFFEA4335)
 
-// Outlines - elegant translucent glass outline
-val SavixCardBorder = Color(0x26F1F0FF) // Thin icy border (15% white)
-val SavixGreenBorder = Color(0x3B8B5CF6) // Gentle purple boundary glow
+// Outlines
+val SavixCardBorder = Color(0xFFDADCE0) // Clean light grey border
+val SavixGreenBorder = Color(0xFFCEEAD6) // Google Green tint border
 
 // Pill metrics
-val SavixStatusPaid = Color(0xFF06B6D4) // Bright Cyan (Credit accent)
-val SavixStatusOverdue = Color(0xFFFB7185) // Soft Rose (Debit accent)
-
+val SavixStatusPaid = Color(0xFF34A853) // Google Green
+val SavixStatusOverdue = Color(0xFFEA4335) // Google Red

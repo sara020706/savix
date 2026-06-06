@@ -8,10 +8,14 @@ import com.example.data.repositories.TransactionRepository
 import com.example.domain.models.Account
 import com.example.domain.models.Category
 import com.example.domain.models.Transaction
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.data.crypto.SessionManager
+import com.example.data.repositories.SummaryRepository
+import com.example.core.errors.VaultException
 
 sealed class TransactionsState {
     object Loading : TransactionsState()
@@ -32,10 +36,10 @@ class TransactionsViewModel : ViewModel() {
     val uiState: StateFlow<TransactionsState> = _uiState.asStateFlow()
 
     // Filter properties
-    private val _selectedMonth = MutableStateFlow(6) // 6 = June
+    private val _selectedMonth = MutableStateFlow(java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1)
     val selectedMonth: StateFlow<Int> = _selectedMonth.asStateFlow()
 
-    private val _selectedYear = MutableStateFlow(2026)
+    private val _selectedYear = MutableStateFlow(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
     val selectedYear: StateFlow<Int> = _selectedYear.asStateFlow()
 
     private val _selectedAccountId = MutableStateFlow<String?>(null)
@@ -142,5 +146,18 @@ class TransactionsViewModel : ViewModel() {
         _selectedType.value = null
         _searchQuery.value = ""
         loadTransactions()
+    }
+
+    fun deleteTransaction(context: Context, transactionId: String) {
+        viewModelScope.launch {
+            try {
+                val key = SessionManager.getActiveKey()
+                TransactionRepository.deleteTransaction(context, transactionId, key)
+                loadTransactions()
+                SummaryRepository.loadSummary()
+            } catch (e: VaultException) {
+                _uiState.value = TransactionsState.Error(e.message ?: "Delete failed")
+            }
+        }
     }
 }

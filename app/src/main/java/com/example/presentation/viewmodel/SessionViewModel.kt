@@ -62,13 +62,22 @@ class SessionViewModel : ViewModel() {
             return false
         }
         return try {
+            android.util.Log.d("SessionViewModel", "Starting master password setup...")
             val key = CryptoService.initializeWithPassword(context, pass)
+            android.util.Log.d("SessionViewModel", "Password initialized, unlocking session...")
             SessionManager.unlock(key)
+            android.util.Log.d("SessionViewModel", "Session unlocked, marking as initialized...")
             _isInitialized.value = true
             _successState.value = "Vault successfully initialized!"
+            android.util.Log.d("SessionViewModel", "Setup complete!")
             true
         } catch (e: VaultException) {
+            android.util.Log.e("SessionViewModel", "Vault exception: ${e.message}", e)
             _errorState.value = "Cryptological setup failed: ${e.message}"
+            false
+        } catch (e: Exception) {
+            android.util.Log.e("SessionViewModel", "Unexpected error: ${e.message}", e)
+            _errorState.value = "Unexpected error: ${e.message}"
             false
         }
     }
@@ -80,15 +89,16 @@ class SessionViewModel : ViewModel() {
         _errorState.value = null
         return try {
             val key = CryptoService.verifyAndUnlock(context, pass)
-            SessionManager.unlock(key)
-            _errorState.value = null
-            true
-        } catch (e: VaultException) {
-            _errorState.value = if (e.type == VaultExceptionType.INVALID_PASSWORD) {
-                "Invalid password. Access denied."
+            if (key != null) {
+                SessionManager.unlock(key)
+                _errorState.value = null
+                true
             } else {
-                "Verification error: ${e.message}"
+                _errorState.value = "Invalid password. Access denied."
+                false
             }
+        } catch (e: VaultException) {
+            _errorState.value = "Verification error: ${e.message}"
             false
         }
     }
@@ -100,6 +110,9 @@ class SessionViewModel : ViewModel() {
         _biometricEnabled.value = enabled
         val prefs = context.getSharedPreferences("savix_user_prefs", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("biometric_enabled", enabled).apply()
+        if (!enabled) {
+            com.example.data.crypto.BiometricKeyManager.clearSavedPassword(context)
+        }
     }
 
     /**

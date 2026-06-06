@@ -31,6 +31,9 @@ import com.example.presentation.viewmodel.BillsViewModel
 import com.example.presentation.widgets.*
 import com.example.ui.theme.*
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.MoreVert
+
 /**
  * Screen orchestrating dynamic bill calendars, recharge alerts, subscription trackers,
  * and advanced collateralized EMI Loan parameters.
@@ -41,6 +44,7 @@ fun BillsScreen(
     billsViewModel: BillsViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by billsViewModel.uiState.collectAsState()
     val filterType by billsViewModel.filterType.collectAsState()
 
@@ -48,6 +52,8 @@ fun BillsScreen(
     var selectedBillToPay by remember { mutableStateOf<Bill?>(null) }
     var selectedAccountToPayFrom by remember { mutableStateOf<Account?>(null) }
     var accountDropdownExpanded by remember { mutableStateOf(false) }
+    var showDeleteConfirmSheet by remember { mutableStateOf(false) }
+    var selectedBillToDelete by remember { mutableStateOf<Bill?>(null) }
 
     // Trigger loads
     LaunchedEffect(Unit) {
@@ -56,7 +62,7 @@ fun BillsScreen(
 
     Scaffold(
         topBar = {
-            SavixAppBar(title = "Billing & Credit EMIs")
+            SavixAppBar(title = "billing & credit emis")
         },
         containerColor = SavixBackground,
         modifier = modifier.fillMaxSize()
@@ -67,7 +73,7 @@ fun BillsScreen(
                 .padding(innerPadding)
         ) {
             // A. Type Filters Scrolls
-            val filters = listOf("All", "recharge", "subscription", "utility", "loan")
+            val filters = listOf("all", "recharge", "subscription", "utility", "loan")
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -78,10 +84,10 @@ fun BillsScreen(
                     FilterChip(
                         selected = isSelected,
                         onClick = { billsViewModel.updateFilter(filterStr) },
-                        label = { Text(filterStr.uppercase()) },
+                        label = { Text(filterStr.lowercase()) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryDark,
-                            selectedLabelColor = SavixTextBright,
+                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
+                            selectedLabelColor = SavixPrimary,
                             containerColor = SavixSurface,
                             labelColor = SavixTextSecondary
                         ),
@@ -95,7 +101,7 @@ fun BillsScreen(
                 }
             }
 
-            // B. Aggregate Metrics Header Card of outstanding recharges
+            // B. Aggregate Metrics Header Card
             when (val state = uiState) {
                 is BillsState.Loading -> {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -104,7 +110,7 @@ fun BillsScreen(
                 }
                 is BillsState.Error -> {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Text(state.message, color = SavixDebit, fontSize = 14.sp)
+                        Text(state.message.lowercase(), color = SavixDebit, fontSize = 14.sp)
                     }
                 }
                 is BillsState.Success -> {
@@ -129,14 +135,14 @@ fun BillsScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(SavixPrimaryDark, RoundedCornerShape(8.dp))
+                                    .background(SavixPrimaryLight.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
                             ) {
-                                Icon(imageVector = Icons.Default.Receipt, contentDescription = null, tint = SavixPrimaryLight)
+                                Icon(imageVector = Icons.Default.Receipt, contentDescription = null, tint = SavixPrimary)
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Column {
                                 Text(
-                                    text = "OUTSTANDING BILLING DUOS",
+                                    text = "outstanding billing duos",
                                     style = SavixTextStyle.labelCaps,
                                     color = SavixTextSecondary
                                 )
@@ -148,7 +154,7 @@ fun BillsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Due across ${state.unpaidCount} billings",
+                                        text = "due across ${state.unpaidCount} billings",
                                         color = SavixTextSecondary,
                                         fontSize = 12.sp
                                     )
@@ -160,7 +166,7 @@ fun BillsScreen(
                     // C. Feed Lists
                     if (bills.isEmpty()) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            Text("No billing cycles scheduled in this category.", color = SavixTextSecondary)
+                            Text("no billing cycles scheduled in this category.", color = SavixTextSecondary)
                         }
                     } else {
                         LazyColumn(
@@ -172,12 +178,12 @@ fun BillsScreen(
                                 val isPaid = bill.status.lowercase() == "paid"
 
                                 if (bill.type.lowercase().trim() == "loan") {
-                                    // 1. ADVANCED EMI LOAN DETAILED CARD (Adhering strictly to Loan visual specs)
+                                    // 1. ADVANCED EMI LOAN DETAILED CARD
                                     val principalAmt = bill.principal ?: 500000.0
                                     val remainingYears = (bill.remainingEmis ?: 48)
                                     val totalYears = (bill.tenureMonths ?: 60)
                                     val interest = bill.interestRate ?: 8.5
-                                    val lender = bill.lender ?: "HDFC Bank"
+                                    val lender = bill.lender ?: "lender"
                                     
                                     val emisPaid = totalYears - remainingYears
                                     val paidPrincipalRatio = emisPaid.toFloat() / totalYears.toFloat()
@@ -196,11 +202,55 @@ fun BillsScreen(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column {
-                                                    Text(text = lender.uppercase(), style = SavixTextStyle.labelCaps, color = SavixPrimary)
+                                                    Text(text = lender.lowercase(), style = SavixTextStyle.labelCaps, color = SavixPrimary)
                                                     Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(text = bill.name, color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text(text = bill.name.lowercase(), color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                                 }
-                                                StatusPill(status = bill.status)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    StatusPill(status = bill.status.lowercase())
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    var menuExpanded by remember { mutableStateOf(false) }
+                                                    Box {
+                                                        IconButton(onClick = { menuExpanded = true }) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.MoreVert,
+                                                                contentDescription = "options",
+                                                                tint = SavixTextSecondary
+                                                            )
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = menuExpanded,
+                                                            onDismissRequest = { menuExpanded = false },
+                                                            modifier = Modifier.background(SavixSurface)
+                                                        ) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("edit", color = SavixTextPrimary) },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                }
+                                                            )
+                                                            if (bill.status.lowercase() != "paid") {
+                                                                DropdownMenuItem(
+                                                                    text = { Text("mark as paid", color = SavixPrimary) },
+                                                                    onClick = {
+                                                                        menuExpanded = false
+                                                                        selectedBillToPay = bill
+                                                                        selectedAccountToPayFrom = accounts.firstOrNull()
+                                                                        showPayDialog = true
+                                                                    }
+                                                                )
+                                                            }
+                                                            DropdownMenuItem(
+                                                                text = { Text("delete", color = SavixDebit) },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                    selectedBillToDelete = bill
+                                                                    showDeleteConfirmSheet = true
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
 
                                             Spacer(modifier = Modifier.height(14.dp))
@@ -208,16 +258,16 @@ fun BillsScreen(
                                             // EMI configurations grid
                                             Row(modifier = Modifier.fillMaxWidth()) {
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text("EMI AMOUNT", fontSize = 10.sp, color = SavixTextSecondary)
+                                                    Text("emi amount", fontSize = 10.sp, color = SavixTextSecondary)
                                                     AmountText(amount = bill.amount, style = SavixTextStyle.amountDebit)
                                                 }
                                                 Column(modifier = Modifier.weight(1.0f)) {
-                                                    Text("INTEREST RATE", fontSize = 10.sp, color = SavixTextSecondary)
+                                                    Text("interest rate", fontSize = 10.sp, color = SavixTextSecondary)
                                                     Text("$interest% p.a.", color = SavixTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                                 }
                                                 Column(modifier = Modifier.weight(1.0f)) {
-                                                    Text("TENURE REMAINING", fontSize = 10.sp, color = SavixTextSecondary)
-                                                    Text("$remainingYears/$totalYears Mos", color = SavixTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                    Text("tenure remaining", fontSize = 10.sp, color = SavixTextSecondary)
+                                                    Text("$remainingYears/$totalYears mos", color = SavixTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                                 }
                                             }
 
@@ -229,9 +279,9 @@ fun BillsScreen(
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
-                                                    Text("Principal Repaid", fontSize = 11.sp, color = SavixTextSecondary)
+                                                    Text("principal repaid", fontSize = 11.sp, color = SavixTextSecondary)
                                                     Text(
-                                                        text = "${((paidPrincipalRatio) * 100).toInt()}% Paid",
+                                                        text = "${((paidPrincipalRatio) * 100).toInt()}% paid",
                                                         fontSize = 11.sp,
                                                         color = SavixTextSecondary
                                                     )
@@ -250,7 +300,7 @@ fun BillsScreen(
                                             if (!isPaid) {
                                                 Spacer(modifier = Modifier.height(16.dp))
                                                 PrimaryButton(
-                                                    text = "PAY MONTHLY EMI",
+                                                    text = "pay monthly emi",
                                                     onClick = {
                                                         selectedBillToPay = bill
                                                         selectedAccountToPayFrom = accounts.firstOrNull()
@@ -276,11 +326,55 @@ fun BillsScreen(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column {
-                                                    Text(text = bill.type.uppercase(), style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
+                                                    Text(text = bill.type.lowercase(), style = SavixTextStyle.labelCaps, color = SavixTextSecondary)
                                                     Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(text = bill.name, color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text(text = bill.name.lowercase(), color = SavixTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                                 }
-                                                StatusPill(status = bill.status)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    StatusPill(status = bill.status.lowercase())
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    var menuExpanded by remember { mutableStateOf(false) }
+                                                    Box {
+                                                        IconButton(onClick = { menuExpanded = true }) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.MoreVert,
+                                                                contentDescription = "options",
+                                                                tint = SavixTextSecondary
+                                                            )
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = menuExpanded,
+                                                            onDismissRequest = { menuExpanded = false },
+                                                            modifier = Modifier.background(SavixSurface)
+                                                        ) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("edit", color = SavixTextPrimary) },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                }
+                                                            )
+                                                            if (bill.status.lowercase() != "paid") {
+                                                                DropdownMenuItem(
+                                                                    text = { Text("mark as paid", color = SavixPrimary) },
+                                                                    onClick = {
+                                                                        menuExpanded = false
+                                                                        selectedBillToPay = bill
+                                                                        selectedAccountToPayFrom = accounts.firstOrNull()
+                                                                        showPayDialog = true
+                                                                    }
+                                                                )
+                                                            }
+                                                            DropdownMenuItem(
+                                                                text = { Text("delete", color = SavixDebit) },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                    selectedBillToDelete = bill
+                                                                    showDeleteConfirmSheet = true
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
 
                                             Spacer(modifier = Modifier.height(12.dp))
@@ -291,11 +385,11 @@ fun BillsScreen(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Column {
-                                                    Text("AMOUNT DUE", fontSize = 10.sp, color = SavixTextSecondary)
+                                                    Text("amount due", fontSize = 10.sp, color = SavixTextSecondary)
                                                     AmountText(amount = bill.amount, style = SavixTextStyle.amountDebit)
                                                 }
                                                 Column(horizontalAlignment = Alignment.End) {
-                                                    Text("DUE DATE", fontSize = 10.sp, color = SavixTextSecondary)
+                                                    Text("due date", fontSize = 10.sp, color = SavixTextSecondary)
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(imageVector = Icons.Default.CalendarMonth, contentDescription = null, tint = SavixTextMuted, modifier = Modifier.size(14.dp))
                                                         Spacer(modifier = Modifier.width(4.dp))
@@ -307,7 +401,7 @@ fun BillsScreen(
                                             if (!isPaid) {
                                                 Spacer(modifier = Modifier.height(16.dp))
                                                 GhostButton(
-                                                    text = "SETTLE BILL",
+                                                    text = "settle bill",
                                                     onClick = {
                                                         selectedBillToPay = bill
                                                         selectedAccountToPayFrom = accounts.firstOrNull()
@@ -322,16 +416,16 @@ fun BillsScreen(
                         }
                     }
 
-                    // D. Settle Bill overlays BottomSheet dialogue (Account debit selector)
+                    // D. Settle Bill Dialog
                     if (showPayDialog && selectedBillToPay != null) {
                         AlertDialog(
                             containerColor = SavixSurfaceElevated,
                             onDismissRequest = { showPayDialog = false },
-                            title = { Text("Complete Bill Debit", color = SavixTextBright) },
+                            title = { Text("complete bill debit", color = SavixTextBright) },
                             text = {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = "Select cache wallet or bank account to process the ₹${CurrencyFormatter.format(selectedBillToPay!!.amount)} settlement for ${selectedBillToPay!!.name}.",
+                                        text = "select cache wallet or bank account to process the ₹${CurrencyFormatter.format(selectedBillToPay!!.amount)} settlement for ${selectedBillToPay!!.name.lowercase()}.",
                                         color = SavixTextSecondary,
                                         fontSize = 14.sp
                                     )
@@ -340,7 +434,7 @@ fun BillsScreen(
                                     // Custom clickable Dropdown inside Dialog
                                     Box(modifier = Modifier.fillMaxWidth()) {
                                         OutlinedTextField(
-                                            value = selectedAccountToPayFrom?.name ?: "Select Payment Account",
+                                            value = selectedAccountToPayFrom?.name?.lowercase() ?: "select payment account",
                                             onValueChange = {},
                                             readOnly = true,
                                             trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
@@ -353,8 +447,11 @@ fun BillsScreen(
                                                 unfocusedBorderColor = SavixCardBorder
                                             ),
                                             shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Box(
                                             modifier = Modifier
-                                                .fillMaxWidth()
+                                                .matchParentSize()
                                                 .clickable { accountDropdownExpanded = true }
                                         )
                                         DropdownMenu(
@@ -367,7 +464,7 @@ fun BillsScreen(
                                         ) {
                                             accounts.forEach { acc ->
                                                 DropdownMenuItem(
-                                                    text = { Text("${acc.name} (Bal: ₹${CurrencyFormatter.format(acc.balance)})", color = SavixTextPrimary, fontSize = 13.sp) },
+                                                    text = { Text("${acc.name.lowercase()} (bal: ₹${CurrencyFormatter.format(acc.balance)})", color = SavixTextPrimary, fontSize = 13.sp) },
                                                     onClick = {
                                                         selectedAccountToPayFrom = acc
                                                         accountDropdownExpanded = false
@@ -390,15 +487,71 @@ fun BillsScreen(
                                         }
                                     }
                                 ) {
-                                    Text("CONFIRM DEBIT", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                                    Text("confirm debit", color = SavixPrimary, fontWeight = FontWeight.Bold)
                                 }
                             },
                             dismissButton = {
                                 TextButton(onClick = { showPayDialog = false }) {
-                                    Text("CANCEL", color = SavixTextSecondary)
+                                    Text("cancel", color = SavixTextSecondary)
                                 }
                             }
                         )
+                    }
+
+                    if (showDeleteConfirmSheet && selectedBillToDelete != null) {
+                        val bill = selectedBillToDelete!!
+
+                        ModalBottomSheet(
+                            onDismissRequest = { showDeleteConfirmSheet = false },
+                            containerColor = SavixSurfaceElevated
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp)
+                            ) {
+                                Text(
+                                    text = "delete bill",
+                                    color = SavixTextBright,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "delete ${bill.name.lowercase()}? future reminders will be cancelled.",
+                                    color = SavixTextSecondary,
+                                    fontSize = 15.sp
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    GhostButton(
+                                        text = "cancel",
+                                        onClick = { showDeleteConfirmSheet = false },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Button(
+                                        onClick = {
+                                            billsViewModel.deleteBill(context, bill.id)
+                                            showDeleteConfirmSheet = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFEA4335),
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text("delete", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

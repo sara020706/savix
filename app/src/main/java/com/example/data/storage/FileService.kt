@@ -29,7 +29,7 @@ object FileService {
         }
     }
 
-    private fun getVaultDirectory(): File {
+    fun getVaultDirectory(): File {
         return baseVaultDir ?: throw VaultException(
             VaultExceptionType.UNKNOWN,
             "FileService was evaluated without prior context initialization."

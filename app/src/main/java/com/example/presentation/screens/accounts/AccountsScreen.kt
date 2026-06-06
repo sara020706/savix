@@ -28,6 +28,9 @@ import com.example.presentation.viewmodel.AccountsViewModel
 import com.example.presentation.widgets.*
 import com.example.ui.theme.*
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.MoreVert
+
 /**
  * Screen presenting vertical lists of and details overlays for local capital holdings.
  * Features editing bounds for starting balances and new vault allocations.
@@ -38,11 +41,15 @@ fun AccountsScreen(
     accountsViewModel: AccountsViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by accountsViewModel.uiState.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     var selectedAccountToEdit by remember { mutableStateOf<Account?>(null) }
+    var showDeleteConfirmSheet by remember { mutableStateOf(false) }
+    var selectedAccountToDelete by remember { mutableStateOf<Account?>(null) }
+    var isSafeToDelete by remember { mutableStateOf(true) }
 
     // Forms states
     var accName by remember { mutableStateOf("") }
@@ -61,7 +68,7 @@ fun AccountsScreen(
     Scaffold(
         topBar = {
             SavixAppBar(
-                title = "Vaults & Holdings",
+                title = "vaults & holdings",
                 actions = {
                     IconButton(onClick = {
                         accName = ""
@@ -70,7 +77,7 @@ fun AccountsScreen(
                         accLimitStr = ""
                         showAddDialog = true
                     }) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Account", tint = SavixPrimary)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "add account", tint = SavixPrimary)
                     }
                 }
             )
@@ -91,7 +98,7 @@ fun AccountsScreen(
                 }
                 is AccountsState.Error -> {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Text(text = state.message, color = SavixDebit)
+                        Text(text = state.message.lowercase(), color = SavixDebit)
                     }
                 }
                 is AccountsState.Success -> {
@@ -104,7 +111,7 @@ fun AccountsScreen(
                     ) {
                         item {
                             Text(
-                                text = "MONITOR ACTIVE ASSETS & CORES",
+                                text = "monitor active assets & cores",
                                 style = SavixTextStyle.labelCaps,
                                 color = SavixTextSecondary
                             )
@@ -122,13 +129,13 @@ fun AccountsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = acc.name,
+                                            text = acc.name.lowercase(),
                                             color = SavixTextPrimary,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        StatusPill(status = acc.type)
+                                        StatusPill(status = acc.type.lowercase())
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     AmountText(
@@ -138,23 +145,48 @@ fun AccountsScreen(
                                     )
                                     if (acc.type.lowercase() == "credit" && acc.creditLimit != null) {
                                         Text(
-                                            text = "Limit: ₹" + CurrencyFormatter.format(acc.creditLimit),
+                                            text = "limit: ₹" + CurrencyFormatter.format(acc.creditLimit),
                                             color = SavixTextSecondary,
                                             fontSize = 11.sp
                                         )
                                     }
                                 }
 
-                                IconButton(
-                                    onClick = {
-                                        selectedAccountToEdit = acc
-                                        accName = acc.name
-                                        accBalanceStr = acc.balance.toString()
-                                        accLimitStr = (acc.creditLimit ?: 0.0).toString()
-                                        showEditDialog = true
+                                var menuExpanded by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = { menuExpanded = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = "options",
+                                            tint = SavixTextSecondary
+                                        )
                                     }
-                                ) {
-                                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit", tint = SavixPrimaryLight)
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false },
+                                        modifier = Modifier.background(SavixSurface)
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("edit", color = SavixTextPrimary) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                selectedAccountToEdit = acc
+                                                accName = acc.name
+                                                accBalanceStr = acc.balance.toString()
+                                                accLimitStr = (acc.creditLimit ?: 0.0).toString()
+                                                showEditDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("delete", color = SavixDebit) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                selectedAccountToDelete = acc
+                                                isSafeToDelete = accountsViewModel.checkAccountSafeToDelete(context, acc.id)
+                                                showDeleteConfirmSheet = true
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -168,13 +200,13 @@ fun AccountsScreen(
             AlertDialog(
                 containerColor = SavixSurfaceElevated,
                 onDismissRequest = { showAddDialog = false },
-                title = { Text("Instantiate Local Vault", color = SavixTextBright) },
+                title = { Text("instantiate local vault", color = SavixTextBright) },
                 text = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = accName,
                             onValueChange = { accName = it },
-                            placeholder = { Text("Account Nickname", color = SavixTextMuted) },
+                            placeholder = { Text("account nickname", color = SavixTextMuted) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = SavixTextPrimary,
@@ -193,7 +225,7 @@ fun AccountsScreen(
                         // Type dropdown selection selection
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                value = accType.uppercase(),
+                                value = accType.lowercase(),
                                 onValueChange = {},
                                 readOnly = true,
                                 trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
@@ -206,21 +238,20 @@ fun AccountsScreen(
                                     unfocusedBorderColor = SavixCardBorder
                                 ),
                                 shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .matchParentSize()
                                     .clickable { typeDropdownExpanded = true }
                             )
                             DropdownMenu(
                                 expanded = typeDropdownExpanded,
-                                onDismissRequest = { typeDropdownExpanded = false },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.8f)
-                                    .background(SavixSurface)
-                                    .border(1.dp, SavixCardBorder, RoundedCornerShape(4.dp))
+                                onDismissRequest = { typeDropdownExpanded = false }
                             ) {
                                 typeOptions.forEach { opt ->
                                     DropdownMenuItem(
-                                        text = { Text(opt.uppercase(), color = SavixTextPrimary) },
+                                        text = { Text(opt.lowercase(), color = SavixTextPrimary) },
                                         onClick = {
                                             accType = opt
                                             typeDropdownExpanded = false
@@ -235,7 +266,7 @@ fun AccountsScreen(
                         OutlinedTextField(
                             value = accBalanceStr,
                             onValueChange = { accBalanceStr = it },
-                            placeholder = { Text("Initial Ledger Balance", color = SavixTextMuted) },
+                            placeholder = { Text("initial ledger balance", color = SavixTextMuted) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -255,7 +286,7 @@ fun AccountsScreen(
                             OutlinedTextField(
                                 value = accLimitStr,
                                 onValueChange = { accLimitStr = it },
-                                placeholder = { Text("Ultimate Credit Limit (INR)", color = SavixTextMuted) },
+                                placeholder = { Text("ultimate credit limit (inr)", color = SavixTextMuted) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -283,12 +314,12 @@ fun AccountsScreen(
                             }
                         }
                     ) {
-                        Text("INSTANTIATE", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                        Text("instantiate", color = SavixPrimary, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showAddDialog = false }) {
-                        Text("CANCEL", color = SavixTextSecondary)
+                        Text("cancel", color = SavixTextSecondary)
                     }
                 }
             )
@@ -299,13 +330,13 @@ fun AccountsScreen(
             AlertDialog(
                 containerColor = SavixSurfaceElevated,
                 onDismissRequest = { showEditDialog = false },
-                title = { Text("Mutate Core Parameters", color = SavixTextBright) },
+                title = { Text("mutate core parameters", color = SavixTextBright) },
                 text = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = accName,
                             onValueChange = { accName = it },
-                            placeholder = { Text("Account Nickname", color = SavixTextMuted) },
+                            placeholder = { Text("account nickname", color = SavixTextMuted) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = SavixTextPrimary,
@@ -324,7 +355,7 @@ fun AccountsScreen(
                         OutlinedTextField(
                             value = accBalanceStr,
                             onValueChange = { accBalanceStr = it },
-                            placeholder = { Text("Balance Level", color = SavixTextMuted) },
+                            placeholder = { Text("balance level", color = SavixTextMuted) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -344,7 +375,7 @@ fun AccountsScreen(
                             OutlinedTextField(
                                 value = accLimitStr,
                                 onValueChange = { accLimitStr = it },
-                                placeholder = { Text("Ultimate Credit Limit (INR)", color = SavixTextMuted) },
+                                placeholder = { Text("ultimate credit limit (inr)", color = SavixTextMuted) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -372,15 +403,93 @@ fun AccountsScreen(
                             }
                         }
                     ) {
-                        Text("COMMIT MUTATION", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                        Text("commit mutation", color = SavixPrimary, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showEditDialog = false }) {
-                        Text("CANCEL", color = SavixTextSecondary)
+                        Text("cancel", color = SavixTextSecondary)
                     }
                 }
             )
+        }
+
+        if (showDeleteConfirmSheet && selectedAccountToDelete != null) {
+            val acc = selectedAccountToDelete!!
+
+            ModalBottomSheet(
+                onDismissRequest = { showDeleteConfirmSheet = false },
+                containerColor = SavixSurfaceElevated
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp)
+                ) {
+                    Text(
+                        text = "delete account",
+                        color = SavixTextBright,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (!isSafeToDelete) {
+                        Text(
+                            text = "this account has existing transactions and cannot be deleted.",
+                            color = SavixDebit,
+                            fontSize = 15.sp
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Button(
+                            onClick = { showDeleteConfirmSheet = false },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SavixPrimary,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text("close", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Text(
+                            text = "delete ${acc.name.lowercase()}? this cannot be undone.",
+                            color = SavixTextSecondary,
+                            fontSize = 15.sp
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            GhostButton(
+                                text = "cancel",
+                                onClick = { showDeleteConfirmSheet = false },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Button(
+                                onClick = {
+                                    accountsViewModel.deleteAccount(context, acc.id)
+                                    showDeleteConfirmSheet = false
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFEA4335),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            ) {
+                                  Text("delete", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

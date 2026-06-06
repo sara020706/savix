@@ -12,6 +12,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.fragment.app.FragmentActivity
 import com.example.data.crypto.SessionManager
 import com.example.presentation.screens.accounts.AccountsScreen
 import com.example.presentation.screens.bills.BillsScreen
@@ -29,7 +30,7 @@ import com.example.presentation.widgets.SavixBottomNav
  * Main Activity driving Savix.
  * Handles edge-to-edge screens, viewport lifecycle auto-locks, and secure screen overlays.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val sessionViewModel: SessionViewModel by viewModels()
 
