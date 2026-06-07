@@ -38,6 +38,12 @@ class SessionViewModel : ViewModel() {
     private val _autoLockTimeoutMinutes = MutableStateFlow(2)
     val autoLockTimeoutMinutes: StateFlow<Int> = _autoLockTimeoutMinutes.asStateFlow()
 
+    private val _failedAttempts = MutableStateFlow(0)
+    val failedAttempts: StateFlow<Int> = _failedAttempts.asStateFlow()
+
+    private val _lockoutEndTime = MutableStateFlow(0L)
+    val lockoutEndTime: StateFlow<Long> = _lockoutEndTime.asStateFlow()
+
     /**
      * Initializes base directories and security states.
      */
@@ -87,14 +93,32 @@ class SessionViewModel : ViewModel() {
      */
     fun unlockWithPassword(context: Context, pass: String): Boolean {
         _errorState.value = null
+
+        // Check if currently locked out
+        val now = System.currentTimeMillis()
+        if (_lockoutEndTime.value > now) {
+            val remainingSec = (_lockoutEndTime.value - now) / 1000
+            _errorState.value = "Too many attempts. Try again in ${remainingSec}s."
+            return false
+        }
+
         return try {
             val key = CryptoService.verifyAndUnlock(context, pass)
             if (key != null) {
                 SessionManager.unlock(key)
+                _failedAttempts.value = 0
+                _lockoutEndTime.value = 0L
                 _errorState.value = null
                 true
             } else {
-                _errorState.value = "Invalid password. Access denied."
+                _failedAttempts.value++
+                val lockoutMs = getLockoutDurationMs(_failedAttempts.value)
+                if (lockoutMs > 0) {
+                    _lockoutEndTime.value = System.currentTimeMillis() + lockoutMs
+                    _errorState.value = "Too many failed attempts. Locked for ${lockoutMs / 1000}s."
+                } else {
+                    _errorState.value = "Invalid password. Access denied."
+                }
                 false
             }
         } catch (e: VaultException) {
@@ -165,5 +189,26 @@ class SessionViewModel : ViewModel() {
      */
     fun tapUserActivity() {
         SessionManager.resetLockTimer()
+    }
+
+    /**
+     * Returns the lockout cooldown duration in milliseconds based on failed attempt count.
+     * Progressive: 30s (4 attempts), 60s (5), 5m (6), 15m (7+).
+     */
+    private fun getLockoutDurationMs(attempts: Int): Long {
+        return when {
+            attempts >= 7 -> 15 * 60 * 1000L  // 15 minutes
+            attempts >= 6 -> 5 * 60 * 1000L   // 5 minutes
+            attempts >= 5 -> 60 * 1000L        // 1 minute
+            attempts >= 4 -> 30 * 1000L        // 30 seconds
+            else -> 0L
+        }
+    }
+
+    /**
+     * Checks if the user is currently locked out.
+     */
+    fun isLockedOut(): Boolean {
+        return _lockoutEndTime.value > System.currentTimeMillis()
     }
 }

@@ -1,16 +1,20 @@
 package com.example
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.fragment.app.FragmentActivity
 import com.example.data.crypto.SessionManager
@@ -39,6 +43,11 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Prevent screenshots and app switcher preview leaks
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
 
         // Initialize local security directories
         sessionViewModel.initSecurityState(this)
@@ -58,6 +67,7 @@ class MainActivity : FragmentActivity() {
                 val billsViewModel: BillsViewModel = viewModel()
                 val accountsViewModel: AccountsViewModel = viewModel()
                 val settingsViewModel: SettingsViewModel = viewModel()
+                val categoryViewModel: CategoryViewModel = viewModel()
 
                 when {
                     // A. Onboarding state: setting secure master password
@@ -91,9 +101,25 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                             },
+                            containerColor = Color.Transparent,
                             modifier = Modifier.fillMaxSize()
                         ) { innerPadding ->
-                            Box(modifier = Modifier.padding(innerPadding)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(0xFFF8F9FA),
+                                                Color(0xFFE8F0FE), // Google Blue
+                                                Color(0xFFFCE8E6), // Google Red
+                                                Color(0xFFFEF7E0), // Google Yellow
+                                                Color(0xFFE6F4EA)  // Google Green
+                                            )
+                                        )
+                                    )
+                                    .padding(innerPadding)
+                            ) {
                                 when (activeTab) {
                                     "home" -> {
                                         DashboardScreen(
@@ -116,7 +142,8 @@ class MainActivity : FragmentActivity() {
                                     "settings" -> {
                                         SettingsScreen(
                                             sessionViewModel = sessionViewModel,
-                                            settingsViewModel = settingsViewModel
+                                            settingsViewModel = settingsViewModel,
+                                            categoryViewModel = categoryViewModel
                                         )
                                     }
                                     "add_transaction" -> {

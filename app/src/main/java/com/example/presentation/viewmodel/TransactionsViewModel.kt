@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.example.data.crypto.SessionManager
 import com.example.data.repositories.SummaryRepository
+import com.example.data.repositories.BillRepository
 import com.example.core.errors.VaultException
 
 sealed class TransactionsState {
@@ -157,6 +158,85 @@ class TransactionsViewModel : ViewModel() {
                 SummaryRepository.loadSummary()
             } catch (e: VaultException) {
                 _uiState.value = TransactionsState.Error(e.message ?: "Delete failed")
+            }
+        }
+    }
+
+    fun editTransaction(
+        context: Context,
+        oldTx: Transaction,
+        newTx: Transaction
+    ) {
+        viewModelScope.launch {
+            _uiState.value = TransactionsState.Loading
+            try {
+                val accountsWithReverted = AccountRepository.loadAccounts().map { acc ->
+                    if (acc.id == oldTx.accountId) {
+                        val adjustment = if (oldTx.type.equals("credit", ignoreCase = true)) {
+                            -oldTx.amount
+                        } else {
+                            oldTx.amount
+                        }
+                        acc.copy(balance = acc.balance + adjustment)
+                    } else {
+                        acc
+                    }
+                }
+                
+                val accountsWithNew = accountsWithReverted.map { acc ->
+                    if (acc.id == newTx.accountId) {
+                        val adjustment = if (newTx.type.equals("credit", ignoreCase = true)) {
+                            newTx.amount
+                        } else {
+                            -newTx.amount
+                        }
+                        acc.copy(balance = acc.balance + adjustment)
+                    } else {
+                        acc
+                    }
+                }
+                AccountRepository.saveAccounts(accountsWithNew)
+
+                val oldDateParts = oldTx.date.split("-")
+                val oldYear = oldDateParts[0].toIntOrNull() ?: 2026
+                val oldMonth = oldDateParts[1].toIntOrNull() ?: 6
+                
+                val oldMonthlyList = TransactionRepository.loadMonthlyTransactions(oldYear, oldMonth).toMutableList()
+                oldMonthlyList.removeAll { it.id == oldTx.id }
+                TransactionRepository.saveMonthlyTransactions(oldYear, oldMonth, oldMonthlyList)
+
+                val newDateParts = newTx.date.split("-")
+                val newYear = newDateParts[0].toIntOrNull() ?: 2026
+                val newMonth = newDateParts[1].toIntOrNull() ?: 6
+                
+                val newMonthlyList = TransactionRepository.loadMonthlyTransactions(newYear, newMonth).toMutableList()
+                newMonthlyList.removeAll { it.id == newTx.id }
+                newMonthlyList.add(newTx)
+                TransactionRepository.saveMonthlyTransactions(newYear, newMonth, newMonthlyList)
+
+                val bills = BillRepository.loadBills()
+                val linkedBill = bills.find { it.linkedTransactionId == oldTx.id }
+                if (linkedBill != null) {
+                    val updatedBills = bills.map { bill ->
+                        if (bill.id == linkedBill.id) {
+                            bill.copy(
+                                amount = newTx.amount,
+                                accountId = newTx.accountId,
+                                categoryId = newTx.categoryId,
+                                name = newTx.merchant,
+                                linkedTransactionId = newTx.id
+                            )
+                        } else {
+                            bill
+                        }
+                    }
+                    BillRepository.saveBills(updatedBills)
+                }
+
+                SummaryRepository.generateAndSaveNewSummary()
+                loadTransactions()
+            } catch (e: Exception) {
+                _uiState.value = TransactionsState.Error("Failed to edit transaction: ${e.message}")
             }
         }
     }

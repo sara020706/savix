@@ -53,12 +53,13 @@ fun AccountsScreen(
 
     // Forms states
     var accName by remember { mutableStateOf("") }
-    var accType by remember { mutableStateOf("bank") } // "cash" | "bank" | "upi" | "credit"
+    var accType by remember { mutableStateOf("bank") } // "cash" | "bank" | "upi" | "credit" | "other"
     var accBalanceStr by remember { mutableStateOf("") }
     var accLimitStr by remember { mutableStateOf("") }
+    var accDescription by remember { mutableStateOf("") }
 
     var typeDropdownExpanded by remember { mutableStateOf(false) }
-    val typeOptions = listOf("cash", "bank", "upi", "credit")
+    val typeOptions = listOf("cash", "bank", "upi", "credit", "other")
 
     // Fetch lists
     LaunchedEffect(Unit) {
@@ -75,6 +76,7 @@ fun AccountsScreen(
                         accType = "bank"
                         accBalanceStr = ""
                         accLimitStr = ""
+                        accDescription = ""
                         showAddDialog = true
                     }) {
                         Icon(imageVector = Icons.Default.Add, contentDescription = "add account", tint = SavixPrimary)
@@ -82,7 +84,7 @@ fun AccountsScreen(
                 }
             )
         },
-        containerColor = SavixBackground,
+        containerColor = Color.Transparent,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         Column(
@@ -135,7 +137,13 @@ fun AccountsScreen(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        StatusPill(status = acc.type.lowercase())
+                                        StatusPill(
+                                            status = if (acc.type.equals("other", ignoreCase = true) && !acc.description.isNullOrEmpty()) {
+                                                acc.description.lowercase()
+                                            } else {
+                                                acc.type.lowercase()
+                                            }
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     AmountText(
@@ -172,8 +180,10 @@ fun AccountsScreen(
                                                 menuExpanded = false
                                                 selectedAccountToEdit = acc
                                                 accName = acc.name
+                                                accType = acc.type
                                                 accBalanceStr = acc.balance.toString()
                                                 accLimitStr = (acc.creditLimit ?: 0.0).toString()
+                                                accDescription = acc.description ?: ""
                                                 showEditDialog = true
                                             }
                                         )
@@ -281,6 +291,26 @@ fun AccountsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        if (accType.lowercase() == "other") {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = accDescription,
+                                onValueChange = { accDescription = it },
+                                placeholder = { Text("describe asset type (e.g. gold, stocks)", color = SavixTextMuted) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
                         if (accType.lowercase() == "credit") {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedTextField(
@@ -309,7 +339,13 @@ fun AccountsScreen(
                             val bal = accBalanceStr.toDoubleOrNull() ?: 0.0
                             val lim = accLimitStr.toDoubleOrNull()
                             if (accName.trim().isNotEmpty()) {
-                                accountsViewModel.addAccount(accName.trim(), accType, bal, lim)
+                                accountsViewModel.addAccount(
+                                    name = accName.trim(),
+                                    type = accType,
+                                    balance = bal,
+                                    creditLimit = lim,
+                                    description = if (accType.lowercase() == "other") accDescription.trim().ifEmpty { null } else null
+                                )
                                 showAddDialog = false
                             }
                         }
@@ -370,6 +406,26 @@ fun AccountsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        if (selectedAccountToEdit!!.type.lowercase() == "other") {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = accDescription,
+                                onValueChange = { accDescription = it },
+                                placeholder = { Text("describe asset type (e.g. gold, stocks)", color = SavixTextMuted) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
                         if (selectedAccountToEdit!!.type.lowercase() == "credit") {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedTextField(
@@ -398,7 +454,13 @@ fun AccountsScreen(
                             val bal = accBalanceStr.toDoubleOrNull() ?: 0.0
                             val lim = accLimitStr.toDoubleOrNull()
                             if (accName.trim().isNotEmpty()) {
-                                accountsViewModel.editAccount(selectedAccountToEdit!!.id, accName.trim(), bal, lim)
+                                accountsViewModel.editAccount(
+                                    id = selectedAccountToEdit!!.id,
+                                    newName = accName.trim(),
+                                    newBalance = bal,
+                                    creditLimit = lim,
+                                    description = if (selectedAccountToEdit!!.type.lowercase() == "other") accDescription.trim().ifEmpty { null } else null
+                                )
                                 showEditDialog = false
                             }
                         }

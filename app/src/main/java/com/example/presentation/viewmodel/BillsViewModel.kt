@@ -104,7 +104,7 @@ class BillsViewModel : ViewModel() {
                     id = UUID.randomUUID().toString(),
                     amount = bill.amount,
                     type = "debit",
-                    mode = "upi", // Defaults to upi wallet
+                    mode = "upi",
                     merchant = bill.name,
                     description = "Bill payment: ${bill.name}",
                     notes = "Marked as paid from bills manager.",
@@ -114,10 +114,30 @@ class BillsViewModel : ViewModel() {
                     createdAt = utcStr
                 )
 
-                // 2. Commit transaction and update bill link atomically
-                SummaryRepository.writeTransaction(tx, bill.id)
+                // 2. Determine advanced bill parameters if recurring, otherwise mark paid
+                val updatedBill = if (bill.recurring.lowercase() != "onetime") {
+                    val nextDueDate = BillRepository.scheduleNextOccurrence(
+                        bill.dueDate, bill.recurring, bill.dayOfMonth
+                    )
+                    val newRemainingEmis = bill.remainingEmis?.let { it - 1 }
+                    val newStatus = if (newRemainingEmis != null && newRemainingEmis <= 0) "paid" else "unpaid"
+                    bill.copy(
+                        dueDate = nextDueDate,
+                        status = newStatus,
+                        linkedTransactionId = tx.id,
+                        remainingEmis = newRemainingEmis?.coerceAtLeast(0)
+                    )
+                } else {
+                    bill.copy(
+                        status = "paid",
+                        linkedTransactionId = tx.id
+                    )
+                }
 
-                // 3. Reload list
+                // 3. Commit transaction and update bill link atomically in repository
+                SummaryRepository.writeTransaction(transaction = tx, updatedBill = updatedBill)
+
+                // 4. Reload list
                 loadBills()
             } catch (e: Exception) {
                 _uiState.value = BillsState.Error("Bill settlement failed: ${e.message}")
@@ -180,6 +200,30 @@ class BillsViewModel : ViewModel() {
                 loadBills()
             } catch (e: Exception) {
                 _uiState.value = BillsState.Error("Failed to add bill node: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Updates an existing bill's configuration and reschedules notifications if due date changed.
+     */
+    fun editBill(context: Context, updatedBill: Bill) {
+        viewModelScope.launch {
+            _uiState.value = BillsState.Loading
+            try {
+                val bills = BillRepository.loadBills().map {
+                    if (it.id == updatedBill.id) updatedBill else it
+                }
+                BillRepository.saveBills(bills)
+
+                // Reschedule notification for the updated bill
+                NotificationService.cancelForBill(updatedBill.id)
+                // Summary recalc since upcoming bills may have changed
+                SummaryRepository.generateAndSaveNewSummary()
+
+                loadBills()
+            } catch (e: Exception) {
+                _uiState.value = BillsState.Error("Failed to update bill: ${e.message}")
             }
         }
     }

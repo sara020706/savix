@@ -8,6 +8,9 @@ import com.example.core.utils.MoshiHelper
 import com.example.data.crypto.SessionManager
 import com.example.data.storage.FileService
 import com.example.domain.models.Bill
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import java.util.UUID
 import javax.crypto.SecretKey
 
@@ -71,4 +74,34 @@ object BillRepository {
      * Obtains the default mock bills list.
      */
     fun getDefaultBills(): List<Bill> = emptyList()
+
+    /**
+     * Calculates the next due date for recurring bills.
+     * Handles month-end edge cases (e.g., dayOfMonth=31 → 30 for Apr, 28 for Feb).
+     */
+    fun scheduleNextOccurrence(currentDueDate: String, recurring: String, dayOfMonth: Int): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        cal.time = sdf.parse(currentDueDate) ?: return currentDueDate
+
+        when (recurring.lowercase()) {
+            "monthly" -> {
+                cal.add(Calendar.MONTH, 1)
+                // Clamp to the actual max day of the resulting month
+                val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                cal.set(Calendar.DAY_OF_MONTH, minOf(dayOfMonth, maxDay))
+            }
+            "weekly" -> {
+                cal.add(Calendar.WEEK_OF_YEAR, 1)
+            }
+            "yearly" -> {
+                cal.add(Calendar.YEAR, 1)
+                val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                cal.set(Calendar.DAY_OF_MONTH, minOf(dayOfMonth, maxDay))
+            }
+            else -> return currentDueDate // "onetime" bills don't recur
+        }
+
+        return sdf.format(cal.time)
+    }
 }

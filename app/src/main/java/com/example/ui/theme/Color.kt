@@ -20,10 +20,10 @@ val SavixBackground = Color(0xFFF8F9FA)
 val SavixSurfaceDim = Color(0xFFFFFFFF)
 
 // Component card backgrounds - White cards with subtle outline
-val SavixSurface = Color(0xFFFFFFFF)
+val SavixSurface = Color(0xD9FFFFFF) // 85% opacity White
 
 // Overlays and modals
-val SavixSurfaceElevated = Color(0xFFF1F3F4)
+val SavixSurfaceElevated = Color(0xE6F1F3F4) // 90% opacity
 
 // Rounded icon circles inside details grids - translucent highlight
 val SavixIconCircle = Color(0x1F4285F4) // 12% opacity Google Blue
@@ -49,7 +49,7 @@ val SavixWarning = Color(0xFFFBBC05) // Google Yellow
 val SavixError = Color(0xFFEA4335)
 
 // Outlines
-val SavixCardBorder = Color(0xFFDADCE0) // Clean light grey border
+val SavixCardBorder = Color(0x80DADCE0) // 50% opacity
 val SavixGreenBorder = Color(0xFFCEEAD6) // Google Green tint border
 
 // Pill metrics

@@ -60,8 +60,8 @@ fun AccountCard(
             ) {
                 // A. Uppercase Primary Label
                 Text(
-                    text = account.type.uppercase(),
-                    color = SavixPrimary,
+                    text = if (isCreditCardType) "OUTSTANDING" else account.type.uppercase(),
+                    color = if (isCreditCardType) SavixDebit else SavixPrimary,
                     style = SavixTextStyle.labelCaps
                 )
 
@@ -69,7 +69,7 @@ fun AccountCard(
                 Icon(
                     imageVector = if (isCreditCardType) Icons.Default.CreditCard else Icons.Default.Wallet,
                     contentDescription = null,
-                    tint = SavixTextSecondary,
+                    tint = if (isCreditCardType) SavixDebit else SavixTextSecondary,
                     modifier = Modifier.size(16.dp)
                 )
             }

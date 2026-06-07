@@ -1,5 +1,6 @@
 package com.example.presentation.screens.dashboard
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +67,7 @@ fun DashboardScreen(
                 Icon(imageVector = Icons.Default.Add, contentDescription = "add transaction", modifier = Modifier.size(24.dp))
             }
         },
-        containerColor = SavixBackground,
+        containerColor = Color.Transparent,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         when (val state = uiState) {
@@ -166,6 +168,11 @@ fun DashboardScreen(
                                 AccountCard(account = acc)
                             }
                         }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        NetWorthDonutChart()
                     }
 
                     // 4. Monthly Credit vs Debit volumes custom chart
@@ -273,7 +280,7 @@ fun DashboardScreen(
                         items(summary.recentTransactions) { tx ->
                             val cat = categories.find { it.id == tx.categoryId }
                             TransactionRow(transaction = tx, category = cat)
-                            HorizontalDivider(color = SavixCardBorder, thickness = 0.5.dp)
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
@@ -351,6 +358,100 @@ fun MetricBarChart(
                         topLeft = androidx.compose.ui.geometry.Offset(creditLeft, creditTop),
                         size = androidx.compose.ui.geometry.Size(20f, creditBarHeight)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NetWorthDonutChart(
+    modifier: Modifier = Modifier
+) {
+    val accounts = remember { AccountRepository.loadAccounts() }
+    val totalAssets = accounts.filter { it.balance > 0 }.sumOf { it.balance }
+    if (totalAssets <= 0.0) return
+
+    val chartColors = listOf(GoogleBlue, GoogleRed, GoogleYellow, GoogleGreen, SavixPrimaryLight, SavixTextMuted)
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = SavixSurface),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, SavixCardBorder, RoundedCornerShape(16.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "capital distribution",
+                style = SavixTextStyle.labelCaps,
+                color = SavixTextSecondary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // Donut Canvas
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(90.dp)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        var startAngle = 0f
+                        accounts.filter { it.balance > 0 }.forEachIndexed { index, account ->
+                            val sweepAngle = ((account.balance / totalAssets) * 360f).toFloat()
+                            val color = chartColors[index % chartColors.size]
+                            drawArc(
+                                color = color,
+                                startAngle = startAngle,
+                                sweepAngle = sweepAngle,
+                                useCenter = false,
+                                style = Stroke(width = 20f)
+                            )
+                            startAngle += sweepAngle
+                        }
+                    }
+                    Text(
+                        text = "vaults",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SavixTextSecondary
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(20.dp))
+
+                // Legend Column
+                Column(modifier = Modifier.weight(1f)) {
+                    accounts.filter { it.balance > 0 }.forEachIndexed { index, account ->
+                        val color = chartColors[index % chartColors.size]
+                        val percentage = ((account.balance / totalAssets) * 100).toInt()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(color, RoundedCornerShape(2.dp))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${account.name.lowercase()} ($percentage%)",
+                                color = SavixTextPrimary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "₹${CurrencyFormatter.format(account.balance)}",
+                                color = SavixTextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }

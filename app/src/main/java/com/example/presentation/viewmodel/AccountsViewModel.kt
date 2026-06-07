@@ -47,7 +47,7 @@ class AccountsViewModel : ViewModel() {
     /**
      * Appends a brand new financial account (cash vault, bank node, wallet).
      */
-    fun addAccount(name: String, type: String, balance: Double, creditLimit: Double? = null, billGen: Int? = null, dueIdx: Int? = null) {
+    fun addAccount(name: String, type: String, balance: Double, creditLimit: Double? = null, billGen: Int? = null, dueIdx: Int? = null, description: String? = null) {
         viewModelScope.launch {
             _uiState.value = AccountsState.Loading
             try {
@@ -63,6 +63,7 @@ class AccountsViewModel : ViewModel() {
                     creditLimit = creditLimit,
                     billGenerationDate = billGen,
                     dueDate = dueIdx,
+                    description = description,
                     createdAt = utcStr
                 )
 
@@ -82,7 +83,7 @@ class AccountsViewModel : ViewModel() {
     /**
      * Overrides and saves edits to an existing account.
      */
-    fun editAccount(id: String, newName: String, newBalance: Double, creditLimit: Double? = null) {
+    fun editAccount(id: String, newName: String, newBalance: Double, creditLimit: Double? = null, description: String? = null) {
         viewModelScope.launch {
             _uiState.value = AccountsState.Loading
             try {
@@ -91,7 +92,8 @@ class AccountsViewModel : ViewModel() {
                         acc.copy(
                             name = newName,
                             balance = newBalance,
-                            creditLimit = creditLimit ?: acc.creditLimit
+                            creditLimit = creditLimit ?: acc.creditLimit,
+                            description = description ?: acc.description
                         )
                     } else {
                         acc

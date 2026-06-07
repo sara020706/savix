@@ -15,5 +15,6 @@ data class Account(
     val billGenerationDate: Int? = null,    // Day of month (1-28) for credit statements
     val dueDate: Int? = null,               // Day of month (1-28) for credit payments
     val currency: String = "INR",
+    val description: String? = null,
     val createdAt: String
 )

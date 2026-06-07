@@ -10,11 +10,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,6 +80,24 @@ fun TransactionsScreen(
     var showDeleteConfirmSheet by remember { mutableStateOf(false) }
     var selectedTransactionToDelete by remember { mutableStateOf<Transaction?>(null) }
 
+    var showEditDialog by remember { mutableStateOf(false) }
+    var selectedTransactionToEdit by remember { mutableStateOf<Transaction?>(null) }
+
+    // Edit Form states
+    var editAmountStr by remember { mutableStateOf("") }
+    var editType by remember { mutableStateOf("debit") }
+    var editMerchant by remember { mutableStateOf("") }
+    var editDescription by remember { mutableStateOf("") }
+    var editMode by remember { mutableStateOf("upi") }
+    var editDateStr by remember { mutableStateOf("") }
+    var editSelectedAccount by remember { mutableStateOf<Account?>(null) }
+    var editSelectedCategory by remember { mutableStateOf<Category?>(null) }
+
+    var editAccountDropdownExpanded by remember { mutableStateOf(false) }
+    var editCategoryDropdownExpanded by remember { mutableStateOf(false) }
+    var editModeDropdownExpanded by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
     // Query on startups
     LaunchedEffect(Unit) {
         transactionsViewModel.loadTransactions()
@@ -92,7 +115,7 @@ fun TransactionsScreen(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        containerColor = SavixBackground,
+        containerColor = Color.Transparent,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         Column(
@@ -100,111 +123,166 @@ fun TransactionsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // A. Search Input bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { transactionsViewModel.updateSearchQuery(it) },
-                placeholder = { Text("search merchants, categories, notes...", color = SavixTextMuted) },
-                singleLine = true,
-                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = SavixTextSecondary) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { transactionsViewModel.updateSearchQuery("") }) {
-                            Icon(imageVector = Icons.Default.Clear, contentDescription = "clear", tint = SavixTextSecondary)
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = SavixTextPrimary,
-                    unfocusedTextColor = SavixTextPrimary,
-                    focusedContainerColor = SavixSurface,
-                    unfocusedContainerColor = SavixSurface,
-                    focusedBorderColor = SavixPrimary,
-                    unfocusedBorderColor = SavixCardBorder
-                ),
-                shape = RoundedCornerShape(8.dp),
+            // A. Compact Search and Dropdown Filter Row
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            )
-
-            // B. Filter chips scrolls
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // 1. Months chips
-                item {
-                    FilterChip(
-                        selected = selectedMonth == month1,
-                        onClick = {
-                            transactionsViewModel.changeYear(year1)
-                            transactionsViewModel.changeMonth(month1)
-                        },
-                        label = { Text(label1) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
-                            selectedLabelColor = SavixPrimary,
-                            containerColor = SavixSurface,
-                            labelColor = SavixTextSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == month1, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedMonth == month2,
-                        onClick = {
-                            transactionsViewModel.changeYear(year2)
-                            transactionsViewModel.changeMonth(month2)
-                        },
-                        label = { Text(label2) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
-                            selectedLabelColor = SavixPrimary,
-                            containerColor = SavixSurface,
-                            labelColor = SavixTextSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMonth == month2, borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
-                    )
+                // Reduced size Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { transactionsViewModel.updateSearchQuery(it) },
+                    placeholder = { Text("search...", color = SavixTextMuted, fontSize = 13.sp) },
+                    singleLine = true,
+                    leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = SavixTextSecondary, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { transactionsViewModel.updateSearchQuery("") }) {
+                                Icon(imageVector = Icons.Default.Clear, contentDescription = "clear", tint = SavixTextSecondary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SavixTextPrimary,
+                        unfocusedTextColor = SavixTextPrimary,
+                        focusedContainerColor = SavixSurface,
+                        unfocusedContainerColor = SavixSurface,
+                        focusedBorderColor = SavixPrimary,
+                        unfocusedBorderColor = SavixCardBorder
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(44.dp)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Month dropdown selection
+                var monthMenuExpanded by remember { mutableStateOf(false) }
+                val selectedMonthLabel = if (selectedMonth == month1) label1 else label2
+                
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(44.dp)
+                        .border(1.dp, SavixCardBorder, RoundedCornerShape(8.dp))
+                        .background(SavixSurface, RoundedCornerShape(8.dp))
+                        .clickable { monthMenuExpanded = true }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = selectedMonthLabel,
+                            color = SavixTextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = SavixTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = monthMenuExpanded,
+                        onDismissRequest = { monthMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(label1, fontSize = 13.sp, color = SavixTextPrimary) },
+                            onClick = {
+                                transactionsViewModel.changeYear(year1)
+                                transactionsViewModel.changeMonth(month1)
+                                monthMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(label2, fontSize = 13.sp, color = SavixTextPrimary) },
+                            onClick = {
+                                transactionsViewModel.changeYear(year2)
+                                transactionsViewModel.changeMonth(month2)
+                                monthMenuExpanded = false
+                            }
+                        )
+                    }
                 }
 
-                // 2. Debit/Credit toggles
-                item {
-                    FilterChip(
-                        selected = selectedType == "debit",
-                        onClick = {
-                            if (selectedType == "debit") transactionsViewModel.filterByType(null)
-                            else transactionsViewModel.filterByType("debit")
-                        },
-                        label = { Text("expenses only") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
-                            selectedLabelColor = SavixPrimary,
-                            containerColor = SavixSurface,
-                            labelColor = SavixTextSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedType == "debit", borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
-                    )
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Type dropdown selection
+                var typeMenuExpanded by remember { mutableStateOf(false) }
+                val selectedTypeLabel = when (selectedType) {
+                    "debit" -> "expenses"
+                    "credit" -> "income"
+                    else -> "all ledger"
                 }
-                item {
-                    FilterChip(
-                        selected = selectedType == "credit",
-                        onClick = {
-                            if (selectedType == "credit") transactionsViewModel.filterByType(null)
-                            else transactionsViewModel.filterByType("credit")
-                        },
-                        label = { Text("income only") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SavixPrimaryLight.copy(alpha = 0.2f),
-                            selectedLabelColor = SavixPrimary,
-                            containerColor = SavixSurface,
-                            labelColor = SavixTextSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedType == "credit", borderColor = SavixCardBorder, selectedBorderColor = SavixPrimary)
-                    )
+
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(44.dp)
+                        .border(1.dp, SavixCardBorder, RoundedCornerShape(8.dp))
+                        .background(SavixSurface, RoundedCornerShape(8.dp))
+                        .clickable { typeMenuExpanded = true }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = selectedTypeLabel,
+                            color = SavixTextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = SavixTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = typeMenuExpanded,
+                        onDismissRequest = { typeMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("all ledger", fontSize = 13.sp, color = SavixTextPrimary) },
+                            onClick = {
+                                transactionsViewModel.filterByType(null)
+                                typeMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("expenses", fontSize = 13.sp, color = SavixTextPrimary) },
+                            onClick = {
+                                transactionsViewModel.filterByType("debit")
+                                typeMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("income", fontSize = 13.sp, color = SavixTextPrimary) },
+                            onClick = {
+                                transactionsViewModel.filterByType("credit")
+                                typeMenuExpanded = false
+                            }
+                        )
+                    }
                 }
             }
 
@@ -278,32 +356,36 @@ fun TransactionsScreen(
                         }
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             items(filteredTxs) { tx ->
                                 val matchedCat = categories.find { it.id == tx.categoryId }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onLongClick = {
-                                                selectedTransactionToDelete = tx
-                                                showDeleteConfirmSheet = true
-                                            },
-                                            onClick = {}
-                                        )
-                                ) {
-                                    TransactionRow(
-                                        transaction = tx,
-                                        category = matchedCat,
-                                        onDeleteClick = {
-                                            selectedTransactionToDelete = tx
-                                            showDeleteConfirmSheet = true
-                                        }
-                                    )
-                                }
-                                HorizontalDivider(color = SavixCardBorder, thickness = 0.5.dp)
+                                TransactionRow(
+                                    transaction = tx,
+                                    category = matchedCat,
+                                    onClick = {
+                                        selectedTransactionToEdit = tx
+                                        editAmountStr = tx.amount.toString()
+                                        editType = tx.type
+                                        editMerchant = tx.merchant
+                                        editDescription = tx.description
+                                        editMode = tx.mode
+                                        editDateStr = tx.date
+                                        editSelectedAccount = accounts.find { it.id == tx.accountId }
+                                        editSelectedCategory = categories.find { it.id == tx.categoryId }
+                                        showEditDialog = true
+                                    },
+                                    onLongClick = {
+                                        selectedTransactionToDelete = tx
+                                        showDeleteConfirmSheet = true
+                                    },
+                                    onDeleteClick = {
+                                        selectedTransactionToDelete = tx
+                                        showDeleteConfirmSheet = true
+                                    }
+                                )
                             }
                         }
                     }
@@ -369,6 +451,325 @@ fun TransactionsScreen(
                         Text("delete", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+    }
+
+    if (showEditDialog && selectedTransactionToEdit != null) {
+        val successState = uiState as? TransactionsState.Success
+        if (successState != null) {
+            val accounts = successState.accounts
+            val categories = successState.categories
+            val tx = selectedTransactionToEdit!!
+
+            AlertDialog(
+                containerColor = SavixSurfaceElevated,
+                onDismissRequest = { showEditDialog = false },
+                title = { Text("modify ledger entry", color = SavixTextBright, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        // 1. Debit/Credit Selector Toggle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                                .border(1.dp, SavixCardBorder, RoundedCornerShape(8.dp))
+                                .background(SavixSurface, RoundedCornerShape(8.dp))
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .background(
+                                        if (editType == "debit") SavixDebit else Color.Transparent,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { editType = "debit" }
+                            ) {
+                                Text(
+                                    text = "debit/expense",
+                                    color = if (editType == "debit") Color.White else SavixTextSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    style = SavixTextStyle.labelCaps
+                                )
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .background(
+                                        if (editType == "credit") SavixPrimary else Color.Transparent,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { editType = "credit" }
+                            ) {
+                                Text(
+                                    text = "credit/income",
+                                    color = if (editType == "credit") Color.White else SavixTextSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    style = SavixTextStyle.labelCaps
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = editAmountStr,
+                            onValueChange = { editAmountStr = it },
+                            label = { Text("amount (inr ₹)", color = SavixTextSecondary) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = SavixTextPrimary,
+                                unfocusedTextColor = SavixTextPrimary,
+                                focusedContainerColor = SavixSurface,
+                                unfocusedContainerColor = SavixSurface,
+                                focusedBorderColor = SavixPrimary,
+                                unfocusedBorderColor = SavixCardBorder
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = editMerchant,
+                            onValueChange = { editMerchant = it },
+                            label = { Text("merchant/payee", color = SavixTextSecondary) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = SavixTextPrimary,
+                                unfocusedTextColor = SavixTextPrimary,
+                                focusedContainerColor = SavixSurface,
+                                unfocusedContainerColor = SavixSurface,
+                                focusedBorderColor = SavixPrimary,
+                                unfocusedBorderColor = SavixCardBorder
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Source Account Dropdown
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = editSelectedAccount?.name?.lowercase() ?: "select vault account",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("source account", color = SavixTextSecondary) },
+                                trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { editAccountDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = editAccountDropdownExpanded,
+                                onDismissRequest = { editAccountDropdownExpanded = false }
+                            ) {
+                                accounts.forEach { acc ->
+                                    DropdownMenuItem(
+                                        text = { Text(acc.name.lowercase(), color = SavixTextPrimary) },
+                                        onClick = {
+                                            editSelectedAccount = acc
+                                            editAccountDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Category Dropdown - Conditional Label for Data Consistency
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            val categoryLabel = if (editType == "credit") "income source category" else "budget category"
+                            OutlinedTextField(
+                                value = editSelectedCategory?.name?.lowercase() ?: "select category",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(categoryLabel, color = SavixTextSecondary) },
+                                trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { editCategoryDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = editCategoryDropdownExpanded,
+                                onDismissRequest = { editCategoryDropdownExpanded = false }
+                            ) {
+                                categories.forEach { cat ->
+                                    DropdownMenuItem(
+                                        text = { Text(cat.name.lowercase(), color = SavixTextPrimary) },
+                                        onClick = {
+                                            editSelectedCategory = cat
+                                            editCategoryDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Mode Dropdown
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = editMode.lowercase(),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("payment mode", color = SavixTextSecondary) },
+                                trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { editModeDropdownExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = editModeDropdownExpanded,
+                                onDismissRequest = { editModeDropdownExpanded = false }
+                            ) {
+                                listOf("upi", "cash", "card", "netbanking").forEach { opt ->
+                                    DropdownMenuItem(
+                                        text = { Text(opt.lowercase(), color = SavixTextPrimary) },
+                                        onClick = {
+                                            editMode = opt
+                                            editModeDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = editDateStr,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("date", color = SavixTextSecondary) },
+                                trailingIcon = { Icon(imageVector = Icons.Default.CalendarMonth, contentDescription = "select date", tint = SavixTextSecondary) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { showDatePicker = true }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = editDescription,
+                            onValueChange = { editDescription = it },
+                            label = { Text("details/notes", color = SavixTextSecondary) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = SavixTextPrimary,
+                                unfocusedTextColor = SavixTextPrimary,
+                                focusedContainerColor = SavixSurface,
+                                unfocusedContainerColor = SavixSurface,
+                                focusedBorderColor = SavixPrimary,
+                                unfocusedBorderColor = SavixCardBorder
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val amount = editAmountStr.toDoubleOrNull() ?: 0.0
+                            if (amount > 0 && editMerchant.trim().isNotEmpty() && editSelectedAccount != null && editSelectedCategory != null && editDateStr.split("-").size >= 3) {
+                                val updatedTx = tx.copy(
+                                    amount = amount,
+                                    type = editType,
+                                    merchant = editMerchant.trim(),
+                                    description = editDescription.trim(),
+                                    mode = editMode,
+                                    date = editDateStr.trim(),
+                                    accountId = editSelectedAccount!!.id,
+                                    categoryId = editSelectedCategory!!.id
+                                )
+                                transactionsViewModel.editTransaction(context, tx, updatedTx)
+                                showEditDialog = false
+                            }
+                        }
+                    ) {
+                        Text("save changes", color = SavixPrimary, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditDialog = false }) {
+                        Text("cancel", color = SavixTextSecondary)
+                    }
+                }
+            )
+
+            if (showDatePicker) {
+                SavixDatePickerDialog(
+                    initialDateStr = editDateStr,
+                    onDateSelected = { selectedDate ->
+                        editDateStr = selectedDate
+                    },
+                    onDismiss = { showDatePicker = false }
+                )
             }
         }
     }

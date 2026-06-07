@@ -8,7 +8,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -55,6 +60,30 @@ fun BillsScreen(
     var showDeleteConfirmSheet by remember { mutableStateOf(false) }
     var selectedBillToDelete by remember { mutableStateOf<Bill?>(null) }
 
+    var showAddDialog by remember { mutableStateOf(false) }
+    var billName by remember { mutableStateOf("") }
+    var billType by remember { mutableStateOf("utility") }
+    var billAmountStr by remember { mutableStateOf("") }
+    var billDueDateStr by remember { mutableStateOf("") }
+    var billRecurring by remember { mutableStateOf("monthly") }
+    var selectedAccountForBill by remember { mutableStateOf<Account?>(null) }
+    var selectedCategoryForBill by remember { mutableStateOf<Category?>(null) }
+
+    var billTypeDropdownExpanded by remember { mutableStateOf(false) }
+    var billRecurringDropdownExpanded by remember { mutableStateOf(false) }
+    var billAccountDropdownExpanded by remember { mutableStateOf(false) }
+    var billCategoryDropdownExpanded by remember { mutableStateOf(false) }
+
+    var loanLender by remember { mutableStateOf("") }
+    var loanPrincipalStr by remember { mutableStateOf("") }
+    var loanInterestRateStr by remember { mutableStateOf("") }
+    var loanTenureMonthsStr by remember { mutableStateOf("") }
+    var loanRemainingEmisStr by remember { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    var editingBill by remember { mutableStateOf<Bill?>(null) }
+    var billDayOfMonth by remember { mutableStateOf(15) }
+
     // Trigger loads
     LaunchedEffect(Unit) {
         billsViewModel.loadBills()
@@ -62,9 +91,73 @@ fun BillsScreen(
 
     Scaffold(
         topBar = {
-            SavixAppBar(title = "billing & credit emis")
+            val successState = uiState as? BillsState.Success
+            SavixAppBar(
+                title = "billing & credit emis",
+                actions = {
+                    IconButton(onClick = {
+                        billName = ""
+                        billType = "utility"
+                        billAmountStr = ""
+                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        billDueDateStr = sdf.format(java.util.Date())
+                        billRecurring = "monthly"
+                        val initialDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                        billDayOfMonth = initialDay.coerceIn(1, 28)
+                        if (successState != null) {
+                            selectedAccountForBill = successState.accounts.firstOrNull()
+                            selectedCategoryForBill = successState.categories.firstOrNull()
+                        }
+                        loanLender = ""
+                        loanPrincipalStr = ""
+                        loanInterestRateStr = ""
+                        loanTenureMonthsStr = ""
+                        loanRemainingEmisStr = ""
+                        editingBill = null
+                        showAddDialog = true
+                    }) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "add bill", tint = SavixPrimary)
+                    }
+                }
+            )
         },
-        containerColor = SavixBackground,
+        floatingActionButton = {
+            val successState = uiState as? BillsState.Success
+            FloatingActionButton(
+                onClick = {
+                    billName = ""
+                    billType = "utility"
+                    billAmountStr = ""
+                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    billDueDateStr = sdf.format(java.util.Date())
+                    billRecurring = "monthly"
+                    val initialDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                    billDayOfMonth = initialDay.coerceIn(1, 28)
+                    if (successState != null) {
+                        selectedAccountForBill = successState.accounts.firstOrNull()
+                        selectedCategoryForBill = successState.categories.firstOrNull()
+                    }
+                    loanLender = ""
+                    loanPrincipalStr = ""
+                    loanInterestRateStr = ""
+                    loanTenureMonthsStr = ""
+                    loanRemainingEmisStr = ""
+                    editingBill = null
+                    showAddDialog = true
+                },
+                containerColor = Color.Transparent,
+                contentColor = SavixTextOnPrimary,
+                shape = RoundedCornerShape(16.dp),
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .size(56.dp)
+                    .background(SavixBrandGradient, RoundedCornerShape(16.dp))
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = "add bill", modifier = Modifier.size(24.dp))
+            }
+        },
+        containerColor = Color.Transparent,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         Column(
@@ -227,6 +320,22 @@ fun BillsScreen(
                                                                 text = { Text("edit", color = SavixTextPrimary) },
                                                                 onClick = {
                                                                     menuExpanded = false
+                                                                    editingBill = bill
+                                                                    billName = bill.name
+                                                                    billType = bill.type
+                                                                    billAmountStr = bill.amount.toString()
+                                                                    billDueDateStr = bill.dueDate
+                                                                    billDayOfMonth = bill.dayOfMonth.coerceIn(1, 28)
+                                                                    billRecurring = bill.recurring
+                                                                    selectedAccountForBill = accounts.find { it.id == bill.accountId } ?: accounts.firstOrNull()
+                                                                    selectedCategoryForBill = categories.find { it.id == bill.categoryId } ?: categories.firstOrNull()
+                                                                    
+                                                                    loanLender = bill.lender ?: ""
+                                                                    loanPrincipalStr = bill.principal?.toString() ?: ""
+                                                                    loanInterestRateStr = bill.interestRate?.toString() ?: ""
+                                                                    loanTenureMonthsStr = bill.tenureMonths?.toString() ?: ""
+                                                                    loanRemainingEmisStr = bill.remainingEmis?.toString() ?: ""
+                                                                    showAddDialog = true
                                                                 }
                                                             )
                                                             if (bill.status.lowercase() != "paid") {
@@ -351,6 +460,22 @@ fun BillsScreen(
                                                                 text = { Text("edit", color = SavixTextPrimary) },
                                                                 onClick = {
                                                                     menuExpanded = false
+                                                                    editingBill = bill
+                                                                    billName = bill.name
+                                                                    billType = bill.type
+                                                                    billAmountStr = bill.amount.toString()
+                                                                    billDueDateStr = bill.dueDate
+                                                                    billDayOfMonth = bill.dayOfMonth.coerceIn(1, 28)
+                                                                    billRecurring = bill.recurring
+                                                                    selectedAccountForBill = accounts.find { it.id == bill.accountId } ?: accounts.firstOrNull()
+                                                                    selectedCategoryForBill = categories.find { it.id == bill.categoryId } ?: categories.firstOrNull()
+                                                                    
+                                                                    loanLender = bill.lender ?: ""
+                                                                    loanPrincipalStr = bill.principal?.toString() ?: ""
+                                                                    loanInterestRateStr = bill.interestRate?.toString() ?: ""
+                                                                    loanTenureMonthsStr = bill.tenureMonths?.toString() ?: ""
+                                                                    loanRemainingEmisStr = bill.remainingEmis?.toString() ?: ""
+                                                                    showAddDialog = true
                                                                 }
                                                             )
                                                             if (bill.status.lowercase() != "paid") {
@@ -553,8 +678,507 @@ fun BillsScreen(
                             }
                         }
                     }
+
+        if (showAddDialog) {
+            val successState = uiState as? BillsState.Success
+            if (successState != null) {
+                val accounts = successState.accounts
+                val categories = successState.categories
+
+                AlertDialog(
+                    containerColor = SavixSurfaceElevated,
+                    onDismissRequest = { showAddDialog = false },
+                    title = { Text(if (billType.lowercase() == "loan") "instantiate emi loan" else "instantiate recurring bill", color = SavixTextBright, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            OutlinedTextField(
+                                value = billName,
+                                onValueChange = { billName = it },
+                                label = { Text("bill name/merchant", color = SavixTextSecondary) },
+                                placeholder = { Text("e.g. Netflix, Car Loan", color = SavixTextMuted) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Bill Type Dropdown
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = billType.lowercase(),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("bill type", color = SavixTextSecondary) },
+                                    trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { billTypeDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = billTypeDropdownExpanded,
+                                    onDismissRequest = { billTypeDropdownExpanded = false }
+                                ) {
+                                    listOf("utility", "subscription", "recharge", "loan", "insurance", "custom").forEach { opt ->
+                                        DropdownMenuItem(
+                                            text = { Text(opt.lowercase(), color = SavixTextPrimary) },
+                                            onClick = {
+                                                billType = opt
+                                                billTypeDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedTextField(
+                                value = billAmountStr,
+                                onValueChange = { billAmountStr = it },
+                                label = { Text(if (billType.lowercase() == "loan") "monthly emi amount" else "bill amount", color = SavixTextSecondary) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = SavixTextPrimary,
+                                    unfocusedTextColor = SavixTextPrimary,
+                                    focusedContainerColor = SavixSurface,
+                                    unfocusedContainerColor = SavixSurface,
+                                    focusedBorderColor = SavixPrimary,
+                                    unfocusedBorderColor = SavixCardBorder
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = billDueDateStr,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("due date", color = SavixTextSecondary) },
+                                    trailingIcon = { Icon(imageVector = Icons.Default.CalendarMonth, contentDescription = "select date", tint = SavixTextSecondary) },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { showDatePicker = true }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Account Dropdown
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = selectedAccountForBill?.name?.lowercase() ?: "select source account",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("payment account", color = SavixTextSecondary) },
+                                    trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { billAccountDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = billAccountDropdownExpanded,
+                                    onDismissRequest = { billAccountDropdownExpanded = false }
+                                ) {
+                                    accounts.forEach { acc ->
+                                        DropdownMenuItem(
+                                            text = { Text(acc.name.lowercase(), color = SavixTextPrimary) },
+                                            onClick = {
+                                                selectedAccountForBill = acc
+                                                billAccountDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Category Dropdown
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = selectedCategoryForBill?.name?.lowercase() ?: "select category",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("budget category", color = SavixTextSecondary) },
+                                    trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { billCategoryDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = billCategoryDropdownExpanded,
+                                    onDismissRequest = { billCategoryDropdownExpanded = false }
+                                ) {
+                                    categories.forEach { cat ->
+                                        DropdownMenuItem(
+                                            text = { Text(cat.name.lowercase(), color = SavixTextPrimary) },
+                                            onClick = {
+                                                selectedCategoryForBill = cat
+                                                billCategoryDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Recurring Dropdown
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = billRecurring.lowercase(),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("recurring cycle", color = SavixTextSecondary) },
+                                    trailingIcon = { Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = SavixTextSecondary) },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { billRecurringDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = billRecurringDropdownExpanded,
+                                    onDismissRequest = { billRecurringDropdownExpanded = false }
+                                ) {
+                                    listOf("monthly", "weekly", "yearly", "onetime").forEach { opt ->
+                                        DropdownMenuItem(
+                                            text = { Text(opt.lowercase(), color = SavixTextPrimary) },
+                                            onClick = {
+                                                billRecurring = opt
+                                                billRecurringDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                             }
+
+                            if (billRecurring.lowercase() != "onetime") {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "recurring day of month: $billDayOfMonth",
+                                    color = SavixTextSecondary,
+                                    fontSize = 14.sp
+                                )
+                                Slider(
+                                    value = billDayOfMonth.toFloat(),
+                                    onValueChange = { billDayOfMonth = it.toInt() },
+                                    valueRange = 1f..28f,
+                                    steps = 26,
+                                    colors = SliderDefaults.colors(
+                                        activeTrackColor = SavixPrimary,
+                                        inactiveTrackColor = SavixSurfaceElevated,
+                                        thumbColor = SavixPrimary
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            // If it's a loan, show loan-specific inputs! (Conditional Visibility / Data Consistency)
+                            if (billType.lowercase() == "loan") {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "emi loan details",
+                                    style = SavixTextStyle.labelCaps,
+                                    color = SavixPrimary,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                                
+                                OutlinedTextField(
+                                    value = loanLender,
+                                    onValueChange = { loanLender = it },
+                                    label = { Text("lender/creditor", color = SavixTextSecondary) },
+                                    placeholder = { Text("e.g. HDFC Bank", color = SavixTextMuted) },
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                
+                                Spacer(modifier = Modifier.height(12.dp))
+                                
+                                OutlinedTextField(
+                                    value = loanPrincipalStr,
+                                    onValueChange = { loanPrincipalStr = it },
+                                    label = { Text("total loan principal amount", color = SavixTextSecondary) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                
+                                Spacer(modifier = Modifier.height(12.dp))
+                                
+                                OutlinedTextField(
+                                    value = loanInterestRateStr,
+                                    onValueChange = { loanInterestRateStr = it },
+                                    label = { Text("interest rate (% p.a.)", color = SavixTextSecondary) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                
+                                Spacer(modifier = Modifier.height(12.dp))
+                                
+                                OutlinedTextField(
+                                    value = loanTenureMonthsStr,
+                                    onValueChange = { loanTenureMonthsStr = it },
+                                    label = { Text("total tenure months", color = SavixTextSecondary) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                
+                                Spacer(modifier = Modifier.height(12.dp))
+                                
+                                OutlinedTextField(
+                                    value = loanRemainingEmisStr,
+                                    onValueChange = { loanRemainingEmisStr = it },
+                                    label = { Text("remaining emis", color = SavixTextSecondary) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = SavixTextPrimary,
+                                        unfocusedTextColor = SavixTextPrimary,
+                                        focusedContainerColor = SavixSurface,
+                                        unfocusedContainerColor = SavixSurface,
+                                        focusedBorderColor = SavixPrimary,
+                                        unfocusedBorderColor = SavixCardBorder
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                                        confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val amount = billAmountStr.toDoubleOrNull() ?: 0.0
+                                val accId = selectedAccountForBill?.id ?: ""
+                                val catId = selectedCategoryForBill?.id ?: ""
+                                
+                                if (billName.trim().isNotEmpty() && amount > 0 && accId.isNotEmpty() && catId.isNotEmpty() && billDueDateStr.split("-").size >= 3) {
+                                    val parsedDay = if (billRecurring.lowercase() != "onetime") billDayOfMonth else (billDueDateStr.split("-").lastOrNull()?.toIntOrNull() ?: 1)
+                                    
+                                    if (editingBill != null) {
+                                        if (billType.lowercase() == "loan") {
+                                            val principal = loanPrincipalStr.toDoubleOrNull() ?: amount
+                                            val interest = loanInterestRateStr.toDoubleOrNull() ?: 0.0
+                                            val tenure = loanTenureMonthsStr.toIntOrNull() ?: 12
+                                            val remaining = loanRemainingEmisStr.toIntOrNull() ?: tenure
+                                            
+                                            val updated = editingBill!!.copy(
+                                                name = billName.trim(),
+                                                type = "loan",
+                                                amount = amount,
+                                                dueDate = billDueDateStr.trim(),
+                                                dayOfMonth = parsedDay,
+                                                recurring = billRecurring,
+                                                accountId = accId,
+                                                categoryId = catId,
+                                                principal = principal,
+                                                interestRate = interest,
+                                                tenureMonths = tenure,
+                                                emiAmount = amount,
+                                                remainingEmis = remaining,
+                                                lender = loanLender.trim().ifEmpty { "lender" }
+                                            )
+                                            billsViewModel.editBill(context, updated)
+                                        } else {
+                                            val updated = editingBill!!.copy(
+                                                name = billName.trim(),
+                                                type = billType.lowercase(),
+                                                amount = amount,
+                                                dueDate = billDueDateStr.trim(),
+                                                dayOfMonth = parsedDay,
+                                                recurring = billRecurring,
+                                                accountId = accId,
+                                                categoryId = catId,
+                                                principal = null,
+                                                interestRate = null,
+                                                tenureMonths = null,
+                                                emiAmount = null,
+                                                remainingEmis = null,
+                                                lender = null
+                                            )
+                                            billsViewModel.editBill(context, updated)
+                                        }
+                                    } else {
+                                        if (billType.lowercase() == "loan") {
+                                            val principal = loanPrincipalStr.toDoubleOrNull() ?: amount
+                                            val interest = loanInterestRateStr.toDoubleOrNull() ?: 0.0
+                                            val tenure = loanTenureMonthsStr.toIntOrNull() ?: 12
+                                            val remaining = loanRemainingEmisStr.toIntOrNull() ?: tenure
+                                            
+                                            billsViewModel.addBill(
+                                                name = billName.trim(),
+                                                type = "loan",
+                                                amount = amount,
+                                                dueDate = billDueDateStr.trim(),
+                                                dayOfMonth = parsedDay,
+                                                recurring = billRecurring,
+                                                accountId = accId,
+                                                categoryId = catId,
+                                                principal = principal,
+                                                interestRate = interest,
+                                                tenureMonths = tenure,
+                                                emiAmount = amount,
+                                                remainingEmis = remaining,
+                                                lender = loanLender.trim().ifEmpty { "lender" }
+                                            )
+                                        } else {
+                                            billsViewModel.addBill(
+                                                name = billName.trim(),
+                                                type = billType.lowercase(),
+                                                amount = amount,
+                                                dueDate = billDueDateStr.trim(),
+                                                dayOfMonth = parsedDay,
+                                                recurring = billRecurring,
+                                                accountId = accId,
+                                                categoryId = catId
+                                            )
+                                        }
+                                    }
+                                    showAddDialog = false
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = if (editingBill != null) "save changes" else "instantiate",
+                                color = SavixPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddDialog = false }) {
+                            Text("cancel", color = SavixTextSecondary)
+                        }
+                    }
+                )
+
+                if (showDatePicker) {
+                    SavixDatePickerDialog(
+                        initialDateStr = billDueDateStr,
+                        onDateSelected = { selectedDate ->
+                            billDueDateStr = selectedDate
+                            val day = selectedDate.split("-").lastOrNull()?.toIntOrNull() ?: 1
+                            billDayOfMonth = day.coerceIn(1, 28)
+                        },
+                        onDismiss = { showDatePicker = false }
+                    )
                 }
             }
         }
     }
+}
+}
+}
 }

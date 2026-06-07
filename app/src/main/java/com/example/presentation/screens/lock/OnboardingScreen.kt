@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.presentation.viewmodel.SessionViewModel
+import androidx.activity.compose.BackHandler
+import com.example.presentation.widgets.GhostButton
 import com.example.presentation.widgets.PrimaryButton
 import com.example.presentation.widgets.SavixLogo
 import com.example.ui.theme.*
@@ -46,6 +48,10 @@ fun OnboardingScreen(
 
     val errorState by sessionViewModel.errorState.collectAsState()
     val successState by sessionViewModel.successState.collectAsState()
+
+    BackHandler {
+        (context as? android.app.Activity)?.finish()
+    }
 
     Box(
         modifier = modifier
@@ -169,6 +175,15 @@ fun OnboardingScreen(
                             }
                         }
                     }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            GhostButton(
+                text = "set up later",
+                onClick = {
+                    (context as? android.app.Activity)?.finish()
                 }
             )
         }

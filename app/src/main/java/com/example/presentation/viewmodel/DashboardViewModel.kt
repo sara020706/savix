@@ -2,12 +2,15 @@ package com.example.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.crypto.SessionManager
 import com.example.data.repositories.SummaryRepository
 import com.example.domain.models.Summary
 import com.example.domain.models.Transaction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /**
@@ -26,6 +29,18 @@ class DashboardViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow<DashboardState>(DashboardState.Loading)
     val uiState: StateFlow<DashboardState> = _uiState.asStateFlow()
+
+    init {
+        // Reload dashboard data whenever the session transitions from locked to unlocked
+        viewModelScope.launch {
+            SessionManager.isLocked
+                .distinctUntilChanged()
+                .filter { !it } // Only react when isLocked becomes false
+                .collect {
+                    loadDashboard()
+                }
+        }
+    }
 
     /**
      * Triggers dynamic regeneration/loading of summary stats.

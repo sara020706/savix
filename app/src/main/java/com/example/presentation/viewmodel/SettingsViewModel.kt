@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.SecureRandom
 
 sealed class SettingsState {
@@ -126,9 +128,126 @@ class SettingsViewModel : ViewModel() {
                 // 6. Transition live key SessionManager reference
                 SessionManager.unlock(newKey)
 
+                // 7. Update biometric stored password if biometrics are enabled
+                val userPrefs = context.getSharedPreferences("savix_user_prefs", Context.MODE_PRIVATE)
+                if (userPrefs.getBoolean("biometric_enabled", false)) {
+                    com.example.data.crypto.BiometricKeyManager.updateStoredPassword(context, newPass)
+                }
+
                 _uiState.value = SettingsState.Success("Vault re-keyed successfully under new master credentials.")
             } catch (e: Exception) {
                 _uiState.value = SettingsState.Error(e.message ?: "Failed block re-encryption routine.")
+            }
+        }
+    }
+
+    fun exportBackup(context: Context, outputStream: OutputStream) {
+        _uiState.value = SettingsState.Loading
+        viewModelScope.launch {
+            try {
+                val saltB64 = com.example.core.security.EncryptedPrefsHelper.read(context, "savix_vault_salt_b64") ?: ""
+                val verificationB64 = com.example.core.security.EncryptedPrefsHelper.read(context, "savix_verification_blob_b64") ?: ""
+                
+                val metadataJson = """
+                    {
+                        "savix_vault_salt_b64": "$saltB64",
+                        "savix_verification_blob_b64": "$verificationB64"
+                    }
+                """.trimIndent()
+
+                java.util.zip.ZipOutputStream(outputStream).use { zos ->
+                    // 1. Write metadata
+                    val metadataEntry = java.util.zip.ZipEntry("backup_metadata.json")
+                    zos.putNextEntry(metadataEntry)
+                    zos.write(metadataJson.toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+
+                    // 2. Write vault files
+                    val vaultDir = FileService.getVaultDirectory()
+                    val files = vaultDir.listFiles() ?: emptyArray()
+                    for (file in files) {
+                        if (file.isFile && file.name.endsWith(".enc")) {
+                            val entry = java.util.zip.ZipEntry(file.name)
+                            zos.putNextEntry(entry)
+                            zos.write(file.readBytes())
+                            zos.closeEntry()
+                        }
+                    }
+                }
+                _uiState.value = SettingsState.Success("Backup exported successfully.")
+            } catch (e: Exception) {
+                _uiState.value = SettingsState.Error("Backup export failed: ${e.message}")
+            }
+        }
+    }
+
+    fun importBackup(context: Context, inputStream: InputStream, passwordStr: String) {
+        _uiState.value = SettingsState.Loading
+        viewModelScope.launch {
+            try {
+                val tempDir = File(context.cacheDir, "savix_import_temp").apply {
+                    if (exists()) deleteRecursively()
+                    mkdirs()
+                }
+
+                var saltB64 = ""
+                var verificationB64 = ""
+                val extractedFiles = mutableListOf<File>()
+
+                java.util.zip.ZipInputStream(inputStream).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (entry.name == "backup_metadata.json") {
+                            val content = zis.readBytes().toString(Charsets.UTF_8)
+                            val saltRegex = "\"savix_vault_salt_b64\"\\s*:\\s*\"([^\"]+)\"".toRegex()
+                            val verRegex = "\"savix_verification_blob_b64\"\\s*:\\s*\"([^\"]+)\"".toRegex()
+                            saltB64 = saltRegex.find(content)?.groupValues?.get(1) ?: ""
+                            verificationB64 = verRegex.find(content)?.groupValues?.get(1) ?: ""
+                        } else if (entry.name.endsWith(".enc")) {
+                            val tempFile = File(tempDir, entry.name)
+                            tempFile.writeBytes(zis.readBytes())
+                            extractedFiles.add(tempFile)
+                        }
+                        entry = zis.nextEntry
+                    }
+                }
+
+                if (saltB64.isEmpty() || verificationB64.isEmpty()) {
+                    throw VaultException(VaultExceptionType.UNKNOWN, "Invalid backup archive: missing metadata.")
+                }
+
+                val saltBytes = Base64.decode(saltB64, Base64.NO_WRAP)
+                val verificationBlob = Base64.decode(verificationB64, Base64.NO_WRAP)
+
+                val derivedKey = CryptoService.deriveKey(passwordStr, saltBytes)
+                val decrypted = try {
+                    CryptoService.decrypt(verificationBlob, derivedKey)
+                } catch (e: Exception) {
+                    null
+                }
+
+                if (decrypted == null || String(decrypted, Charsets.UTF_8) != "VAULT_OK_V1") {
+                    throw VaultException(VaultExceptionType.WRONG_PASSWORD, "Incorrect backup password.")
+                }
+
+                SessionManager.lock()
+                FileService.clearAllVaultData()
+
+                val vaultDir = FileService.getVaultDirectory()
+                for (tempFile in extractedFiles) {
+                    val destFile = File(vaultDir, tempFile.name)
+                    tempFile.copyTo(destFile, overwrite = true)
+                }
+
+                com.example.core.security.EncryptedPrefsHelper.write(context, "savix_vault_salt_b64", saltB64)
+                com.example.core.security.EncryptedPrefsHelper.write(context, "savix_verification_blob_b64", verificationB64)
+
+                SessionManager.unlock(derivedKey)
+                SummaryRepository.generateAndSaveNewSummary()
+                tempDir.deleteRecursively()
+                _uiState.value = SettingsState.Success("Backup imported successfully. Session unlocked.")
+            } catch (e: Exception) {
+                _uiState.value = SettingsState.Error(e.message ?: "Failed backup import.")
             }
         }
     }
