@@ -1,13 +1,16 @@
 package com.example.presentation.widgets
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
 
 /**
@@ -24,15 +27,23 @@ fun SavixAppBar(
     TopAppBar(
         title = {
             Text(
-                text = title.lowercase(),
-                style = MaterialTheme.typography.titleMedium,
+                text = title.split(" ").joinToString(" ") { word ->
+                    if (word.lowercase() == "emis") "EMIs"
+                    else if (word.lowercase() == "upi") "UPI"
+                    else word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                },
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.25.sp
+                ),
                 color = SavixTextBright
             )
         },
         navigationIcon = navigationIcon,
         actions = actions,
+        windowInsets = WindowInsets(0, 0, 0, 0),
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.White.copy(alpha = 0.75f),
+            containerColor = SavixSurface,
             titleContentColor = SavixTextBright,
             actionIconContentColor = SavixTextSecondary,
             navigationIconContentColor = SavixTextSecondary

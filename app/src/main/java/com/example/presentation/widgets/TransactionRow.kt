@@ -1,7 +1,10 @@
 package com.example.presentation.widgets
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -30,6 +34,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -125,16 +130,35 @@ fun StandardTransactionRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionRow(
     transaction: Transaction,
     category: Category?,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null
 ) {
     if (onDeleteClick == null) {
-        StandardTransactionRow(transaction, category, modifier)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(SavixSurface)
+                .border(1.dp, SavixCardBorder, RoundedCornerShape(12.dp))
+                .run {
+                    if (onClick != null || onLongClick != null) {
+                        combinedClickable(
+                            onClick = { onClick?.invoke() },
+                            onLongClick = { onLongClick?.invoke() }
+                        )
+                    } else this
+                }
+                .padding(horizontal = 12.dp)
+        ) {
+            StandardTransactionRow(transaction, category)
+        }
     } else {
         val dismissState = rememberSwipeToDismissBoxState(
             confirmValueChange = { value ->
@@ -148,6 +172,10 @@ fun TransactionRow(
         SwipeToDismissBox(
             state = dismissState,
             enableDismissFromStartToEnd = false,
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, SavixCardBorder, RoundedCornerShape(12.dp)),
             backgroundContent = {
                 val alignment = Alignment.CenterEnd
                 val color = when (dismissState.dismissDirection) {
@@ -182,8 +210,21 @@ fun TransactionRow(
                 }
             },
             content = {
-                Box(modifier = Modifier.background(SavixSurface)) {
-                    StandardTransactionRow(transaction, category, modifier)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SavixSurface)
+                        .run {
+                            if (onClick != null || onLongClick != null) {
+                                combinedClickable(
+                                    onClick = { onClick?.invoke() },
+                                    onLongClick = { onLongClick?.invoke() }
+                                )
+                            } else this
+                        }
+                        .padding(horizontal = 12.dp)
+                ) {
+                    StandardTransactionRow(transaction, category)
                 }
             }
         )

@@ -46,6 +46,27 @@ fun LockScreen(
     val errorState by sessionViewModel.errorState.collectAsState()
     val biometricEnabled by sessionViewModel.biometricEnabled.collectAsState()
 
+    val lockoutEndTime by sessionViewModel.lockoutEndTime.collectAsState()
+    val isLockedOut = lockoutEndTime > System.currentTimeMillis()
+
+    // Countdown timer for lockout display
+    var lockoutRemainingSeconds by remember { mutableStateOf(0L) }
+    LaunchedEffect(lockoutEndTime) {
+        if (lockoutEndTime > 0L) {
+            while (true) {
+                val remaining = (lockoutEndTime - System.currentTimeMillis()) / 1000
+                if (remaining <= 0) {
+                    lockoutRemainingSeconds = 0
+                    break
+                }
+                lockoutRemainingSeconds = remaining
+                kotlinx.coroutines.delay(1000L)
+            }
+        } else {
+            lockoutRemainingSeconds = 0
+        }
+    }
+
     // Clean errors upon initial display
     LaunchedEffect(Unit) {
         sessionViewModel.clearErrors()
@@ -132,6 +153,36 @@ fun LockScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Lockout warning
+            if (isLockedOut && lockoutRemainingSeconds > 0) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0x30FF5252)
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = SavixDebit,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "locked out \u2014 try again in ${lockoutRemainingSeconds}s",
+                            color = SavixDebit,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
             // C. Diagnostics / Authentication Warnings
             errorState?.let { err ->
                 Text(
@@ -185,15 +236,18 @@ fun LockScreen(
 
                 Box(modifier = Modifier.weight(1f)) {
                     PrimaryButton(
-                        text = "unlock secure vault",
+                        text = if (isLockedOut) "locked" else "unlock secure vault",
                         onClick = {
-                            if (sessionViewModel.unlockWithPassword(context, password)) {
-                                if (biometricEnabled) {
-                                    com.example.data.crypto.BiometricKeyManager.encryptAndSavePassword(context, password)
+                            if (!isLockedOut) {
+                                if (sessionViewModel.unlockWithPassword(context, password)) {
+                                    if (biometricEnabled) {
+                                        com.example.data.crypto.BiometricKeyManager.encryptAndSavePassword(context, password)
+                                    }
+                                    onUnlockCompleted()
                                 }
-                                onUnlockCompleted()
                             }
-                        }
+                        },
+                        enabled = !isLockedOut
                     )
                 }
             }

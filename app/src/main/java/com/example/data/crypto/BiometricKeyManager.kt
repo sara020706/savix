@@ -63,6 +63,17 @@ object BiometricKeyManager {
         }
     }
 
+    fun updateStoredPassword(context: Context, newPassword: String) {
+        try {
+            encryptAndSavePassword(context, newPassword)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            clearSavedPassword(context)
+            val userPrefs = context.getSharedPreferences("savix_user_prefs", Context.MODE_PRIVATE)
+            userPrefs.edit().putBoolean("biometric_enabled", false).apply()
+        }
+    }
+
     fun getDecryptedPassword(context: Context): String? {
         try {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

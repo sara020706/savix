@@ -9,12 +9,15 @@ import com.example.data.crypto.SessionManager
 import com.example.data.storage.FileService
 import com.example.domain.models.*
 import java.util.Calendar
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Repository orchestrating dashboard metrics and driving the transactional write pipeline.
  * Ensures the ledger, balance sheets, bill trackers, and summary aggregation are written atomically together.
  */
 object SummaryRepository {
+    private val writeMutex = Mutex()
 
     /**
      * Loads the dashboard summary sheet. If summary.enc doesn't exist, derives it
@@ -103,7 +106,12 @@ object SummaryRepository {
             val type = acc.type.lowercase().trim()
             val bal = acc.balance
             totalBalances[type] = (totalBalances[type] ?: 0.0) + bal
-            netWorth += bal
+            // Credit cards represent liabilities — subtract their outstanding balance from net worth
+            if (type == "credit") {
+                netWorth -= Math.abs(bal)
+            } else {
+                netWorth += bal
+            }
         }
 
         // 2. Rollup Monthly volumes (YYYY-MM to debit/credit maps)
@@ -184,62 +192,86 @@ object SummaryRepository {
      * The Write pipeline rule: Executes transaction write, updates balance of target account,
      * updates billing statuses when link is provided, and updates summary.enc cache atomically.
      */
-    @Synchronized
     @Throws(VaultException::class)
-    fun writeTransaction(transaction: Transaction, linkedBillId: String? = null) {
+    suspend fun writeTransaction(
+        transaction: Transaction,
+        linkedBillId: String? = null,
+        updatedBill: Bill? = null
+    ) {
         try {
-            val dateParts = transaction.date.split("-")
-            if (dateParts.size < 2) {
-                throw VaultException(
-                    VaultExceptionType.UNKNOWN,
-                    "Format of date parameter is invalid: ${transaction.date}"
+            writeMutex.withLock {
+                // Idempotency: reject duplicate transactions (same amount, account, merchant within 2s)
+                val existingMonthTx = TransactionRepository.loadMonthlyTransactions(
+                    transaction.date.split("-")[0].toIntOrNull() ?: 2026,
+                    transaction.date.split("-")[1].toIntOrNull() ?: 6
                 )
-            }
-            val year = dateParts[0].toIntOrNull() ?: 2026
-            val month = dateParts[1].toIntOrNull() ?: 6
+                val isDuplicate = existingMonthTx.any { existing ->
+                    existing.id != transaction.id &&
+                    existing.amount == transaction.amount &&
+                    existing.accountId == transaction.accountId &&
+                    existing.merchant == transaction.merchant &&
+                    existing.createdAt.isNotEmpty() && transaction.createdAt.isNotEmpty() &&
+                    kotlin.math.abs(
+                        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+                            .let { fmt -> (fmt.parse(transaction.createdAt)?.time ?: 0L) - (fmt.parse(existing.createdAt)?.time ?: 0L) }
+                    ) < 2000L
+                }
+                if (isDuplicate) return@withLock
 
-            // A. Update monthly transaction chuck
-            val monthlyList = TransactionRepository.loadMonthlyTransactions(year, month).toMutableList()
-            monthlyList.removeAll { it.id == transaction.id } // Replace if existing
-            monthlyList.add(transaction)
-            TransactionRepository.saveMonthlyTransactions(year, month, monthlyList)
+                val dateParts = transaction.date.split("-")
+                if (dateParts.size < 2) {
+                    throw VaultException(
+                        VaultExceptionType.UNKNOWN,
+                        "Format of date parameter is invalid: ${transaction.date}"
+                    )
+                }
+                val year = dateParts[0].toIntOrNull() ?: 2026
+                val month = dateParts[1].toIntOrNull() ?: 6
 
-            // B. Increment or decrement account balances based on transaction type
-            val accountStream = AccountRepository.loadAccounts().map { acc ->
-                if (acc.id == transaction.accountId) {
-                    val adjustment = if (transaction.type.equals("credit", ignoreCase = true)) {
-                        transaction.amount
+                // A. Update monthly transaction chuck
+                val monthlyList = TransactionRepository.loadMonthlyTransactions(year, month).toMutableList()
+                monthlyList.removeAll { it.id == transaction.id } // Replace if existing
+                monthlyList.add(transaction)
+                TransactionRepository.saveMonthlyTransactions(year, month, monthlyList)
+
+                // B. Increment or decrement account balances based on transaction type
+                val accountStream = AccountRepository.loadAccounts().map { acc ->
+                    if (acc.id == transaction.accountId) {
+                        val adjustment = if (transaction.type.equals("credit", ignoreCase = true)) {
+                            transaction.amount
+                        } else {
+                            -transaction.amount
+                        }
+                        acc.copy(balance = acc.balance + adjustment)
                     } else {
-                        -transaction.amount
+                        acc
                     }
-                    acc.copy(balance = acc.balance + adjustment)
-                } else {
-                    acc
                 }
-            }
-            AccountRepository.saveAccounts(accountStream)
+                AccountRepository.saveAccounts(accountStream)
 
-            // C. Synchronize due status of bills if transaction is mapped to bills
-            val billsStream = BillRepository.loadBills().map { bill ->
-                if (bill.id == linkedBillId) {
-                    bill.copy(status = "paid", linkedTransactionId = transaction.id)
-                } else {
-                    bill
+                // C. Synchronize due status of bills if transaction is mapped to bills
+                val billsStream = BillRepository.loadBills().map { bill ->
+                    if (updatedBill != null && bill.id == updatedBill.id) {
+                        updatedBill
+                    } else if (bill.id == linkedBillId) {
+                        bill.copy(status = "paid", linkedTransactionId = transaction.id)
+                    } else {
+                        bill
+                    }
                 }
+                BillRepository.saveBills(billsStream)
+
+                // D. Load and recalculate unified Aggregated Summaries
+                val categories = CategoryRepository.loadCategories()
+
+                // Build dynamic full active list to recalculate
+                val dynamicAllTx = loadAllTransactionsFromVault().toMutableList()
+                dynamicAllTx.removeAll { it.id == transaction.id }
+                dynamicAllTx.add(transaction)
+
+                val summaryResult = recalculateSummary(accountStream, billsStream, categories, dynamicAllTx)
+                saveSummary(summaryResult)
             }
-            BillRepository.saveBills(billsStream)
-
-            // D. Load and recalculate unified Aggregated Summaries
-            val categories = CategoryRepository.loadCategories()
-
-            // Build dynamic full active list to recalculate
-            val dynamicAllTx = loadAllTransactionsFromVault().toMutableList()
-            dynamicAllTx.removeAll { it.id == transaction.id }
-            dynamicAllTx.add(transaction)
-
-            val summaryResult = recalculateSummary(accountStream, billsStream, categories, dynamicAllTx)
-            saveSummary(summaryResult)
-
         } catch (e: Exception) {
             if (e is VaultException) throw e
             throw VaultException(

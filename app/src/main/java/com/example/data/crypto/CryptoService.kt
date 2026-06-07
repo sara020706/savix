@@ -29,8 +29,17 @@ object CryptoService {
      * Checks if the secure vault has been initialized with a password structure yet.
      */
     fun isInitialized(context: Context): Boolean {
-        return com.example.core.security.EncryptedPrefsHelper.exists(context, KEY_SALT) &&
-                com.example.core.security.EncryptedPrefsHelper.exists(context, KEY_VERIFICATION_BLOB)
+        val hasSalt = com.example.core.security.EncryptedPrefsHelper.exists(context, KEY_SALT)
+        val hasBlob = com.example.core.security.EncryptedPrefsHelper.exists(context, KEY_VERIFICATION_BLOB)
+
+        // Recovery: if salt exists but verification blob is missing,
+        // the setup was interrupted. Clean up orphaned salt to allow fresh setup.
+        if (hasSalt && !hasBlob) {
+            com.example.core.security.EncryptedPrefsHelper.delete(context, KEY_SALT)
+            return false
+        }
+
+        return hasSalt && hasBlob
     }
 
     /**
